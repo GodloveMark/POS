@@ -99,7 +99,10 @@
 </div>
 
 <div class="mdc-layout-grid__cell mdc-layout-grid__cell--span-3-desktop mdc-layout-grid__cell--span-4-tablet">
-    <form method="get" class="mb-2">
+    
+    <div class="mdc-card stat-card p-4">
+        <div class="icon-blob blob-sales"><i class="mdi mdi-cash-register"></i></div>
+        <form method="get" class="mb-2">
     <!-- Default value -->
     <input type="hidden" name="tax" value="include">
 
@@ -118,8 +121,7 @@
         </label>
     </div>
 </form>
-    <div class="mdc-card stat-card p-4">
-        <div class="icon-blob blob-sales"><i class="mdi mdi-cash-register"></i></div>
+        
         <div class="stat-label">
     Revenue Today 
     {% if tax_mode == 'exclude' %}
