@@ -1128,34 +1128,68 @@ def receipt(request):
 @login_required
 @admin_manager_only
 @require_POST
+from django.db import transaction
+
 def delete_sale(request):
-    resp = {'status':'failed', 'msg':''}
+    resp = {'status': 'failed', 'msg': ''}
     sale_id = request.POST.get('id')
 
     try:
-        sale = Sales.objects.filter(id=sale_id).first()
-        if not sale:
-            resp['msg'] = "Sale not found"
-            return HttpResponse(json.dumps(resp), content_type='application/json')
+        with transaction.atomic():
+            sale = Sales.objects.filter(id=sale_id).first()
 
-        # Optional: reverse stock movements if you want to restore stock
-        for item in sale.items.all():
-            # Reverse FIFO stock deduction if needed
-            StockMovement.objects.filter(reference=f"SALE-{sale.id}", product=item.product).delete()
+            if not sale:
+                resp['msg'] = "Sale not found"
+                return HttpResponse(json.dumps(resp), content_type='application/json')
 
-        # Delete the sale (related items will be deleted due to on_delete=models.CASCADE)
-        sale.delete()
+            for item in sale.items.all():
+                product = item.product
+                qty_to_restore = item.qty
 
-        resp['status'] = 'success'
-        resp['msg'] = "Sale and its items have been deleted."
-        messages.success(request, 'Sale record has been deleted successfully.')
+                if not product:
+                    continue
+
+                # 🔁 Restore FIFO stock
+                stock_entries = product.stock_entries.all().order_by('id')
+
+                for entry in stock_entries:
+                    if qty_to_restore <= 0:
+                        break
+
+                    # How much was consumed from this entry
+                    used = entry.quantity - entry.remaining_quantity
+
+                    if used <= 0:
+                        continue
+
+                    restore_qty = min(used, qty_to_restore)
+                    entry.remaining_quantity += restore_qty
+                    entry.save()
+
+                    qty_to_restore -= restore_qty
+
+                # 🔁 Optional: update product total quantity
+                product.quantity += item.qty
+                product.save()
+
+                # ❌ Now delete movement logs
+                StockMovement.objects.filter(
+                    reference=f"SALE-{sale.id}",
+                    product=product
+                ).delete()
+
+            # Delete sale (cascade deletes items)
+            sale.delete()
+
+            resp['status'] = 'success'
+            resp['msg'] = "Sale deleted and stock restored."
+            messages.success(request, 'Sale deleted and stock restored.')
 
     except Exception as e:
-        resp['msg'] = f"An error occurred: {str(e)}"
-        print("Unexpected error:", sys.exc_info()[0], e)
+        resp['msg'] = f"Error: {str(e)}"
+        print("Unexpected error:", e)
 
     return HttpResponse(json.dumps(resp), content_type='application/json')
-
 
 from django.contrib.auth import get_user_model
 User = get_user_model()
