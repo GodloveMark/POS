@@ -77,30 +77,43 @@
 
 {% block ScriptBlock %}
 <script>
+function delete_sale($id) {
+    start_loader();
+    $.ajax({
+        headers: { "X-CSRFToken": '{{csrf_token}}' },
+        url: "{% url 'delete-sale' %}",
+        method: "POST",
+        data: { id: $id },
+        dataType: "json",
+        error: err => {
+            console.log(err);
+            alert_toast("An error occured.", 'error');
+            end_loader();
+        },
+        success: function(resp) {
+            if (resp.status === 'success') {
+                location.reload();
+            } else {
+                alert_toast(resp.msg || "An error occured.", 'error');
+                end_loader();
+            }
+        }
+    });
+}
+
 $(function() {
-    // View and delete actions
+
     $('.view-data').click(function() {
         uni_modal("Transaction's Receipt", "{% url 'receipt-modal' %}?id=" + $(this).attr('data-id'));
     });
-    $('.delete-data').click(function() {
-        _conf("Are you sure to delete <b>" + $(this).attr('data-code') + "</b> Transaction record?", "delete_sale", [$(this).attr('data-id')]);
-    });
 
-    function delete_sale($id) {
-        start_loader();
-        $.ajax({
-            headers: { "X-CSRFToken": '{{csrf_token}}' },
-            url: "{% url 'delete-sale' %}",
-            method: "POST",
-            data: { id: $id },
-            dataType: "json",
-            error: err => { console.log(err); alert_toast("An error occured.", 'error'); end_loader(); },
-            success: function(resp) {
-                if (resp.status === 'success') location.reload();
-                else { alert_toast("An error occured.", 'error'); end_loader(); }
-            }
-        });
-    }
+    $('.delete-data').click(function() {
+        _conf(
+            "Are you sure to delete <b>" + $(this).attr('data-code') + "</b> Transaction record?",
+            "delete_sale",
+            [$(this).attr('data-id')]
+        );
+    });
 
     // Frontend pagination & search
     const table = document.getElementById('sales-table');
