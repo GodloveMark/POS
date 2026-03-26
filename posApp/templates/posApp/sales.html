@@ -34,8 +34,9 @@
                         <th class="text-center py-1">#</th>
                         <th class="text-center py-1">DateTime</th>
                         <th class="text-center py-1">Trans. Code</th>
-                        <th class="text-center py-1">Total</th>
+                        <th class="text-center py-1">Grand Total</th>
                         <th class="text-center py-1">Tax Inclusive</th>
+                        <th class="text-center py-1">Total</th>
                         <th class="text-center py-1">Items</th>
                         <th class="text-center py-1">Action</th>
                     </tr>
@@ -46,8 +47,10 @@
                         <td class="px-2 py-1 text-center">{{ forloop.counter }}</td>
                         <td class="px-2 py-1 text-start">{{ sale.date_added|date:'Y-m-d H:i' }}</td>
                         <td class="px-2 py-1 text-start">{{ sale.code }}</td>
-                        <td class="px-2 py-1 text-end">{{ sale.grand_total|intcomma }}</td>
+                        <td>{{ sale.grand_total_without_tax }}</td>
                         <td class="px-2 py-1 text-end">({{ sale.tax }}%) {{ sale.tax_amount|intcomma:2 }}</td>
+                        <td class="px-2 py-1 text-end">{{ sale.grand_total|intcomma }}</td>
+                        
                         <td class="px-2 py-1 text-center">{{ sale.item_count|intcomma }}</td>
                         <td class="px-2 py-1 text-center">
                             <button class="mdc-button mdc-button--raised p-1 icon-button filled-button--light view-data"

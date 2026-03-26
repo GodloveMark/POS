@@ -864,92 +864,7 @@ def checkout_modal(request):
     }
     return render(request, 'posApp/checkout.html',context)
 
-#@login_required
-#def save_pos(request):
-#    resp = {'status': 'failed', 'msg': ''}
-#
-#    if request.method != 'POST':
-#        resp['msg'] = "Invalid request method"
-#        return HttpResponse(json.dumps(resp), content_type="application/json")
-#
-#    data = request.POST
-#
-#    try:
-#        # Grab store from the first product in the POST data
-#        product_ids = data.getlist('product_id[]')
-#        if not product_ids:
-#            resp['msg'] = "No products provided"
-#            return HttpResponse(json.dumps(resp), content_type="application/json")
-#
-#        first_product = Product.objects.select_related('store').filter(id=product_ids[0]).first()
-#        if not first_product:
-#            resp['msg'] = "Invalid product selected"
-#            return HttpResponse(json.dumps(resp), content_type="application/json")
-#
-#        store = first_product.store
-#
-#        prefix = str(now().year)
-#        i = 1
-#
-#        while True:
-#            code = f'{i:05d}'
-#            full_code = prefix + code
-#            if not Sales.objects.filter(code=full_code).exists():
-#                break
-#            i += 1
-#
-#        with transaction.atomic():
-#            # Create main sales record
-#            sales = Sales.objects.create(
-#                code=full_code,
-#                store=store,
-#                sub_total=data['sub_total'],
-#                tax=data['tax'],
-#                tax_amount=data['tax_amount'],
-#                grand_total=data['grand_total'],
-#                tendered_amount=data['tendered_amount'],
-#                amount_change=data['amount_change']
-#            )
-#
-#            qtys = data.getlist('qty[]')
-#            prices = data.getlist('price[]')
-#
-#            for idx, product_id in enumerate(product_ids):
-#                product = Product.objects.select_for_update().filter(id=product_id).first()
-#                if not product:
-#                    raise ValueError(f"Product with ID {product_id} not found")
-#
-#                qty = float(qtys[idx])
-#                price = float(prices[idx])
-#                total = qty * price
-#
-#                if product.stock < qty:
-#                    raise ValueError(f"Insufficient stock for product '{product.name}'")
-#
-#                product.stock -= qty
-#                product.save()
-#
-#                SalesItem.objects.create(
-#                    #sale_id=sales,
-#                    sale=sales,
-#                    #product_id=product,
-#                    product=product,
-#                    qty=qty,
-#                    price=price,
-#                    total=total
-#                )
-#
-#            resp['status'] = 'success'
-#            resp['sale_id'] = sales.pk
-#            messages.success(request, "Sale Record has been saved.")
-#
-#    except ValueError as ve:
-#        resp['msg'] = str(ve)
-#    except Exception as e:
-#        resp['msg'] = "An unexpected error occurred"
-#        print("Unexpected error:", sys.exc_info())
-#
-#    return HttpResponse(json.dumps(resp), content_type="application/json")
+
 
 
 from decimal import Decimal
@@ -977,9 +892,11 @@ def save_pos(request):
 
         user = request.user
 
+         
+
         # --- Identify user store ---
         if user.role == "cashier":
-            current_store = user.assigned_stores.first()
+            current_store = user.stores.first()
         else:
             current_store = Store.objects.filter(owner=user).first()
 
@@ -989,6 +906,7 @@ def save_pos(request):
         if not product_ids:
             return JsonResponse({'status': 'failed', 'msg': 'No products selected.'})
 
+        print("STEP 1: Request received")
         # --- Build cart with validation ---
         cart_items = []
         sub_total = Decimal('0.00')
@@ -1020,7 +938,7 @@ def save_pos(request):
             })
 
             sub_total += price * actual_qty
-
+        print("STEP 2: Request received")
         # --- Calculate totals ---
         tax_rate = Decimal('0.18')
         tax_amount = sub_total * tax_rate
@@ -1034,7 +952,7 @@ def save_pos(request):
             datetime.strptime(due_date, "%Y-%m-%d").date()
             if due_date and is_credit else None
         )
-
+        print("STEP 3: Request received")
         # --- Save Sale ---
         sale = Sales.objects.create(
             store=current_store,
@@ -1052,6 +970,7 @@ def save_pos(request):
             amount_paid=tendered if is_credit else tendered_amount
         )
 
+        print("STEP 4: Request received")
         # --- Save Sale Items + FIFO Stock ---
         for item in cart_items:
             product = item['product']
@@ -1097,7 +1016,7 @@ def save_pos(request):
                 reference=f"SALE-{sale.id}",
                 created_by=user
             )
-
+            print("STEP 5: Request received")
             # Update cached stock
             new_stock = StockEntry.objects.filter(
                 product=product,
@@ -1106,6 +1025,7 @@ def save_pos(request):
 
             product.quantity = new_stock
             product.save()
+            print("STEP 6: Request received")
 
         return JsonResponse({'status': 'success', 'sale_id': sale.id})
 
@@ -1121,32 +1041,44 @@ def salesList(request):
 
     sales = Sales.objects.filter(store__in=stores)
     sale_data = []
+
     for sale in sales:
         data = {}
+
+        # Copy regular fields
         for field in sale._meta.get_fields(include_parents=False):
             if field.related_model is None:
-                data[field.name] = getattr(sale,field.name)
-        data['items'] = SalesItem.objects.filter(sale_id = sale).all()
-        data['item_count'] = len(data['items'])
-        if 'tax_amount' in data:
-            data['tax_amount'] = format(float(data['tax_amount']),'.2f')
-        # print(data)
+                data[field.name] = getattr(sale, field.name)
+
+        # Add sale items
+        items = SalesItem.objects.filter(sale_id=sale).all()
+        data['items'] = items
+        data['item_count'] = len(items)
+
+        # --- Compute grand total without tax safely ---
+        # Ensure we are working with numbers, not strings
+        grand_total = float(data.get('grand_total', 0))
+        tax_amount = float(data.get('tax_amount', 0) or 0)  # handle None
+
+        data['grand_total_without_tax'] = format(grand_total - tax_amount, '.2f')
+
+        # Format tax amount for display
+        data['tax_amount'] = format(tax_amount, '.2f')
+
         sale_data.append(data)
-    # print(sale_data)
+
     context = {
-        'page_title':'Sales Transactions',
-        'sale_data':sale_data,
+        'page_title': 'Sales Transactions',
+        'sale_data': sale_data,
     }
-    # return HttpResponse('')
-    return render(request, 'posApp/sales.html',context)
+    return render(request, 'posApp/sales.html', context)
 
 @login_required
-@admin_manager_only
 def receipt(request):
     id = request.GET.get('id')
     sales = Sales.objects.filter(id=id).first()
 
-    store = sales.store  # 🔥 THIS IS THE KEY LINE
+    store = sales.store  
 
     settings = StoreSettings.objects.filter(store=store).first()
 
@@ -1176,16 +1108,33 @@ def receipt(request):
 
 @login_required
 @admin_manager_only
+@require_POST
 def delete_sale(request):
     resp = {'status':'failed', 'msg':''}
-    id = request.POST.get('id')
+    sale_id = request.POST.get('id')
+
     try:
-        delete = Sales.objects.filter(id = id).delete()
+        sale = Sales.objects.filter(id=sale_id).first()
+        if not sale:
+            resp['msg'] = "Sale not found"
+            return HttpResponse(json.dumps(resp), content_type='application/json')
+
+        # Optional: reverse stock movements if you want to restore stock
+        for item in sale.items.all():
+            # Reverse FIFO stock deduction if needed
+            StockMovement.objects.filter(reference=f"SALE-{sale.id}", product=item.product).delete()
+
+        # Delete the sale (related items will be deleted due to on_delete=models.CASCADE)
+        sale.delete()
+
         resp['status'] = 'success'
-        messages.success(request, 'Sale Record has been deleted.')
-    except:
-        resp['msg'] = "An error occured"
-        print("Unexpected error:", sys.exc_info()[0])
+        resp['msg'] = "Sale and its items have been deleted."
+        messages.success(request, 'Sale record has been deleted successfully.')
+
+    except Exception as e:
+        resp['msg'] = f"An error occurred: {str(e)}"
+        print("Unexpected error:", sys.exc_info()[0], e)
+
     return HttpResponse(json.dumps(resp), content_type='application/json')
 
 
@@ -1534,72 +1483,82 @@ from datetime import datetime
 from .models import Sales, SalesItem, Expenditure, Product
 from django.core.paginator import Paginator
 
+
+from decimal import Decimal
+import calendar
+
 @login_required
 @admin_manager_only
 def report_view(request):
     store = Store.objects.filter(owner=request.user).first()
+    if not store:
+        return render(request, 'posApp/report.html', {'error': 'No store assigned.'})
 
-    # Handle date range
+    # --- Handle date range ---
     start_date = request.GET.get('start_date')
     end_date = request.GET.get('end_date')
-    include_tax = request.GET.get('include_tax') == 'on'
+    include_tax = request.GET.get('include_tax') == 'on'  # From radio button
     include_expense = request.GET.get('include_expense') == 'on'
 
     if not start_date or not end_date:
         today = timezone.now().date()
         start_date = end_date = today
 
-    # Get current year for monthly expenditure breakdown
+    # --- Monthly expenditure breakdown ---
     year = timezone.now().year
-    months = []
-    monthly_expenses = []
-    for month in range(1, 13):
-        total = Expenditure.objects.filter(
-            store=store,
-            date_spent__year=year,
-            date_spent__month=month
-        ).aggregate(Sum('amount'))['amount__sum'] or Decimal(0)
-        monthly_expenses.append(total)
-        months.append(calendar.month_name[month])
+    months = [calendar.month_name[m] for m in range(1, 13)]
+    monthly_expenses = [
+        Expenditure.objects.filter(store=store, date_spent__year=year, date_spent__month=m)
+        .aggregate(Sum('amount'))['amount__sum'] or Decimal(0)
+        for m in range(1, 13)
+    ]
 
-    # Get sales within date range
+    # --- Get sales within date range ---
     sales = Sales.objects.filter(
         store=store,
         date_added__date__range=[start_date, end_date]
     )
-
-    total_sales = sum(Decimal(s.grand_total) for s in sales)
-    tax_amount = sum(Decimal(s.tax_amount) for s in sales) if include_tax else Decimal(0)
-
-    # Get related sale items
+    
+    # --- Total sales considering tax inclusion/exclusion ---
+    if include_tax:
+        total_sales = sum(Decimal(s.grand_total) for s in sales)
+        tax_amount = sum(Decimal(s.tax_amount) for s in sales)
+    else:
+        # Exclude tax from each sale
+        total_sales = sum(Decimal(s.grand_total) - Decimal(s.tax_amount) for s in sales)
+        tax_amount = Decimal(0)
+    
+    # --- Related sale items ---
     sale_items = SalesItem.objects.filter(sale__in=sales)
-
-    # Show 10 transactions per page
-    paginator = Paginator(sales, 10) 
-    page_number = request.GET.get('page')
-    sales_page_obj = paginator.get_page(page_number)
-
-    # Compute total cost of products sold
+    
+    # --- Safe total cost (ignore items whose product is deleted or cost_price is None) ---
     total_cost = sum(
-        Decimal(item.qty) * Decimal(item.product.cost_price)
+        Decimal(item.qty) * Decimal(item.product.cost_price or 0)
         for item in sale_items
+        if item.product is not None
     )
-
+   
     # Optional expense inclusion
+    total_expense = Decimal(0)
     if include_expense:
         expenses = Expenditure.objects.filter(
             store=store,
             date_spent__range=[start_date, end_date]
         )
         total_expense = sum(Decimal(e.amount) for e in expenses)
-    else:
-        total_expense = Decimal(0)
 
     # Final profit calculation
-    profit = total_sales - total_cost - tax_amount - total_expense
+    profit = total_sales - total_cost - total_expense
+    if include_tax:
+        profit -= tax_amount
+
+    # Pagination
+    paginator = Paginator(sales, 10)
+    page_number = request.GET.get('page')
+    sales_page_obj = paginator.get_page(page_number)
 
     context = {
-        'sales': sales,
+        'sales': sales_page_obj,
         'start_date': start_date,
         'end_date': end_date,
         'total_sales': total_sales,
@@ -1611,7 +1570,6 @@ def report_view(request):
         'include_expense': include_expense,
         'months': months,
         'monthly_expenses': monthly_expenses,
-        'sales': sales_page_obj,
     }
 
     return render(request, 'posApp/report.html', context)
