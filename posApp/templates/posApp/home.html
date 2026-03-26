@@ -99,11 +99,47 @@
 </div>
 
 <div class="mdc-layout-grid__cell mdc-layout-grid__cell--span-3-desktop mdc-layout-grid__cell--span-4-tablet">
+    <form method="get" class="mb-2">
+    <!-- Default value -->
+    <input type="hidden" name="tax" value="include">
+
+    <div class="form-check form-switch">
+        <input 
+            class="form-check-input" 
+            type="checkbox" 
+            name="tax" 
+            value="exclude"
+            id="taxSwitch"
+            onchange="this.form.submit()"
+            {% if tax_mode == 'exclude' %}checked{% endif %}
+        >
+        <label class="form-check-label small" for="taxSwitch">
+            Exclude Tax
+        </label>
+    </div>
+</form>
     <div class="mdc-card stat-card p-4">
         <div class="icon-blob blob-sales"><i class="mdi mdi-cash-register"></i></div>
-        <div class="stat-label">Revenue Today</div>
-        <div class="stat-value text-primary">Tsh {{ total_sales|intcomma }}</div>
-        <small class="text-muted"><i class="mdi mdi-shield-check-outline"></i> Verified Gross</small>
+        <div class="stat-label">
+    Revenue Today 
+    {% if tax_mode == 'exclude' %}
+        (Excl. Tax)
+    {% else %}
+        (Incl. Tax)
+    {% endif %}
+</div>
+
+<div class="stat-value text-primary">
+    Tsh {{ total_sales|intcomma }}
+</div>
+
+<small class="text-muted">
+    {% if tax_mode == 'exclude' %}
+        Net Revenue (Tax Removed)
+    {% else %}
+        Gross Revenue (With Tax)
+    {% endif %}
+</small>
     </div>
 </div>
 

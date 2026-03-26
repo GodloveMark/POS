@@ -192,6 +192,10 @@ def home(request):
     categories = Category.objects.filter(store__in=stores).count()
     product_count = Product.objects.filter(store__in=stores).count()
 
+    # Get toggle option (default = include tax)
+    tax_mode = request.GET.get('tax', 'include')
+
+    # ---------------- TODAY SALES ----------------
     # ---------------- TODAY SALES ----------------
     today_sales_qs = Sales.objects.filter(
         store__in=stores,
@@ -199,9 +203,23 @@ def home(request):
         date_added__month=current_month,
         date_added__day=current_day
     )
-
+    
     transaction = today_sales_qs.count()
-    total_sales = today_sales_qs.aggregate(total=Sum('grand_total'))['total'] or 0
+    
+    # Get totals first
+    totals = today_sales_qs.aggregate(
+        total_with_tax=Sum('grand_total'),
+        total_tax=Sum('tax_amount')
+    )
+    
+    total_with_tax = totals['total_with_tax'] or 0
+    total_tax = totals['total_tax'] or 0
+    
+    # Apply toggle
+    if tax_mode == 'exclude':
+        total_sales = total_with_tax - total_tax
+    else:
+        total_sales = total_with_tax
 
     # ---------------- OUT OF STOCK ----------------
     out_of_stock = Product.objects.filter(
@@ -267,6 +285,7 @@ def home(request):
         'slow_movers': slow_movers,
         'monthly_sales': monthly_sales,
         'month_labels': month_labels,
+        'tax_mode': tax_mode,
     }
 
     return render(request, 'posApp/home.html', context)
