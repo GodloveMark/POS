@@ -1125,11 +1125,10 @@ def receipt(request):
     return render(request, 'posApp/receipt.html', context)
     # return HttpResponse('')
 
+from django.db import transaction
 @login_required
 @admin_manager_only
 @require_POST
-from django.db import transaction
-
 def delete_sale(request):
     resp = {'status': 'failed', 'msg': ''}
     sale_id = request.POST.get('id')
