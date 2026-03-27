@@ -4,17 +4,20 @@
     :root {
         --pos-bg: #f4f7fe;
         --pos-primary: #4361ee;
+        --pos-primary-dark: #3a0ca3;
         --pos-secondary: #718096;
-        --pos-dark: #1a202c;
+        --pos-dark: #1e293b;
         --pos-success: #2dce89;
+        --border-color: #e2e8f0;
     }
 
-    /* Professional Background & Card */
+    /* Card & General Layout */
     .mdc-card {
         border: none;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
         border-radius: 16px !important;
         background: #ffffff;
+        margin-bottom: 1.5rem;
     }
 
     .card-title {
@@ -23,7 +26,7 @@
         font-size: 1.25rem;
     }
 
-    /* Fieldset Modernization */
+    /* Fieldset Styling */
     fieldset {
         border: 1px solid #edf2f7;
         border-radius: 12px;
@@ -43,84 +46,109 @@
         text-transform: uppercase;
     }
 
-    /* Sidebar - Premium Dark Mode */
-    .summary-sidebar {
-        background: #1e293b !important; /* Modern Slate-900 */
-        border-radius: 0 12px 12px 0;
-        color: white;
-        position: relative;
+    /* Scrollable Bill Table Area */
+    .bill-table-wrap {
+        height: 480px; /* Adjusted to fit the 550px container */
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 transparent;
     }
 
-    .summary-sidebar dt {
-        font-size: 0.8rem;
-        font-weight: 600;
-        color: #94a3b8;
-        text-transform: uppercase;
-        margin-top: 1.2rem;
+    /* Sticky Header Logic */
+    .bill-table-wrap thead th {
+        position: sticky;
+        top: 0;
+        background-color: #ffffff;
+        z-index: 10;
+        border-bottom: 2px solid var(--border-color);
+        box-shadow: 0 1px 0 rgba(0,0,0,0.05);
     }
 
-    /* Glassmorphism for display boxes */
-    .summary-sidebar .bg-light {
-        background: rgba(255, 255, 255, 0.05) !important;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 8px !important;
-        color: #f8fafc !important;
-        transition: all 0.3s ease;
-    }
-    
-    .summary-sidebar .bg-light:hover {
-        background: rgba(255, 255, 255, 0.08) !important;
-    }
-
-    /* High-Contrast Grand Total */
-    .grand-total-box {
-        background: linear-gradient(135deg, var(--pos-primary), #3a0ca3) !important;
-        border: none !important;
-        padding: 1.5rem !important;
-    }
-
-    /* Table Refinement */
-    .table { border-collapse: separate; border-spacing: 0 8px; }
-    .table thead th {
-        background-color: transparent;
+    /* Table Styling */
+    .data-table-custom { border-collapse: separate; border-spacing: 0; width: 100%; }
+    .data-table-custom thead th {
         text-transform: uppercase;
         font-size: 0.7rem;
         font-weight: 700;
         color: var(--pos-secondary);
-        border: none;
+        padding: 12px 15px;
     }
-    .table tbody tr {
-        transition: transform 0.2s ease;
-        background: #ffffff;
+    .data-table-custom tbody tr {
+        transition: background 0.2s ease;
     }
-    .table tbody tr:hover {
-        transform: scale(1.01);
-        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    .data-table-custom tbody tr:hover {
+        background-color: #f8fafc;
+    }
+    .data-table-custom td {
+        padding: 12px 15px;
+        border-bottom: 1px solid #f1f5f9;
     }
 
-    /* Modern Inputs */
+    /* Summary Sidebar */
+    .summary-sidebar {
+        background: var(--pos-dark) !important;
+        color: white;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        border-left: 1px solid var(--border-color);
+    }
+
+    .summary-sidebar dt {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #94a3b8;
+        text-transform: uppercase;
+        margin-bottom: 4px;
+    }
+
+    .summary-sidebar .bg-white-10 {
+        background: rgba(255, 255, 255, 0.07) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 8px !important;
+        padding: 10px 15px;
+        color: #ffffff !important;
+    }
+
+    /* Grand Total Box */
+    .grand-total-box {
+        background: linear-gradient(135deg, var(--pos-primary), var(--pos-primary-dark)) !important;
+        border-radius: 12px !important;
+        padding: 1.5rem !important;
+        box-shadow: 0 10px 20px rgba(67, 97, 238, 0.2);
+    }
+
+    /* Form Controls */
     .form-control {
         border: 1px solid #e2e8f0;
         border-radius: 8px;
         padding: 0.6rem 1rem;
+        font-size: 0.9rem;
     }
     .form-control:focus {
         border-color: var(--pos-primary);
         box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.15);
     }
 
+    /* Custom Scrollbar */
+    .bill-table-wrap::-webkit-scrollbar { width: 6px; }
+    .bill-table-wrap::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
+
     /* Checkout Button */
     #check_out {
         background: var(--pos-success);
         border: none;
-        height: 60px;
-        font-size: 1.1rem;
-        letter-spacing: 1px;
+        height: 55px;
+        font-size: 1rem;
+        font-weight: 700;
+        letter-spacing: 0.5px;
         transition: all 0.3s ease;
+        border-radius: 10px;
     }
     #check_out:hover {
-        filter: brightness(1.1);
-        transform: translateY(-2px);
+        filter: brightness(1.05);
+        transform: translateY(-1px);
+        box-shadow: 0 5px 15px rgba(45, 206, 137, 0.3);
     }
 </style>
 
@@ -130,7 +158,7 @@
             <h4 class="card-title mb-0">
                 <i class="mdi mdi-shopping text-primary me-2"></i>Checkout Dashboard
             </h4>
-            <span class="badge bg-soft-primary text-primary px-3 py-2">Terminal #01</span>
+            <span class="badge bg-light text-primary border px-3 py-2">Terminal #01</span>
         </div>
     </div>
 </div>
@@ -141,29 +169,29 @@
             <fieldset>
                 <legend>Item Selection</legend>
                 <div class="row align-items-end g-3">
-                    <div class="col-lg-5 col-md-5 col-sm-12">
+                    <div class="col-lg-5 col-md-5">
                         <div class="form-group">
                             <label for="product-id" class="form-label fw-bold small text-muted">SEARCH PRODUCT</label>
                             <select id="product-id" class="form-control select2">
                                 <option value="">Type product name...</option>
                                 {% for product in products %}
                                 <option value="{{ product.id }}"
-            data-price="{{ product.price }}"
-            data-unit="{{ product.unit.name }}"
-            data-stock="{{ product.total_remaining_quantity|default:0 }}">
-      {{ product.name }} ({{ product.unit.name }}) - {{ product.price }} (Stock: {{ product.total_remaining_quantity|default:0 }})
-    </option>
+                                    data-price="{{ product.price }}"
+                                    data-unit="{{ product.unit.name }}"
+                                    data-stock="{{ product.total_remaining_quantity|default:0 }}">
+                                    {{ product.name }} ({{ product.unit.name }}) - {{ product.price }} (Stock: {{ product.total_remaining_quantity|default:0 }})
+                                </option>
                                 {% endfor %}
                             </select>
                         </div>
                     </div>
-                    <div class="col-lg-2 col-md-3 col-sm-12">
+                    <div class="col-lg-2 col-md-3">
                         <div class="form-group">
                             <label for="product-qty" class="form-label fw-bold small text-muted">QUANTITY</label>
                             <input type="number" class="form-control text-center fw-bold" step="any" id="product-qty" value="1">
                         </div>
                     </div>
-                    <div class="col-lg-5 col-md-4 col-sm-12 text-end">
+                    <div class="col-lg-5 col-md-4 text-end">
                         <div class="d-flex align-items-center justify-content-end">
                             <div class="form-check form-switch me-4">
                                 <input class="form-check-input" type="checkbox" id="apply_tax">
@@ -178,58 +206,67 @@
             </fieldset>
 
             <fieldset class="p-0 border-0">
-                <div class="d-flex w-100 shadow-sm" id="POS-field" style="min-height: 500px; border-radius: 12px; overflow: hidden;">
-                    <div class="col-8 bg-white p-3 h-100">
-                        <table class="table align-middle mb-0">
-                            <thead>
-                                <tr>
-                                    <th width="5%"></th>
-                                    <th width="15%" class="text-center">QTY</th>
-                                    <th width="40%">PRODUCT</th>
-                                    <th width="20%" class="text-end">PRICE</th>
-                                    <th width="20%" class="text-end">TOTAL</th>
-                                </tr>
-                            </thead>
-                            <tbody class="border-top-0">
-                                </tbody>
-                        </table>
+                <div class="d-flex w-100 shadow-sm" id="POS-field" style="height: 550px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-color);">
+                    
+                    <div class="col-8 bg-white p-0 d-flex flex-column">
+                        <div class="bill-table-wrap flex-grow-1">
+                            <table class="table align-middle mb-0 data-table-custom">
+                                <thead>
+                                    <tr>
+                                        <th width="5%"></th>
+                                        <th width="15%" class="text-center">QTY</th>
+                                        <th width="40%">PRODUCT</th>
+                                        <th width="20%" class="text-end">PRICE</th>
+                                        <th width="20%" class="text-end">TOTAL</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    </tbody>
+                            </table>
+                        </div>
+                        <div class="p-3 border-top bg-light text-muted small d-flex justify-content-between">
+                            <span><i class="mdi mdi-information-outline me-1"></i> Items are saved automatically to the current session.</span>
+                            <span class="fw-bold">Scroll for more <i class="mdi mdi-chevron-down"></i></span>
+                        </div>
                     </div>
 
-                    <div class="col-4 summary-sidebar p-4 h-100">
-                        <h6 class="text-white fw-bold mb-4">Payment Summary</h6>
-                        <dl class="mb-0">
-                            <dt>Sub Total</dt>
-                            <dd class="text-end py-2 px-3 bg-light mt-1">
-                                <input type="hidden" name="sub_total" value="0">
-                                <span class="h5 fw-bold mb-0" id="sub_total">0.00</span>
-                            </dd>
+                    <div class="col-4 summary-sidebar p-4">
+                        <div>
+                            <h6 class="text-white fw-bold mb-4 opacity-75">Payment Summary</h6>
+                            <dl class="mb-0">
+                                <dt>Sub Total</dt>
+                                <dd class="text-end bg-white-10 mb-3">
+                                    <input type="hidden" name="sub_total" value="0">
+                                    <span class="h5 fw-bold mb-0" id="sub_total">0.00</span>
+                                </dd>
 
-                            <div class="row g-2 align-items-center mt-3">
-                                <div class="col-6">
-                                    <dt class="mt-0">Tax %</dt>
-                                    <input type="number" class="form-control bg-transparent text-white border-secondary text-end mt-1"
-                                       step="any" min="0" max="100" name="tax" value="0">
-                                </div>
-                                <div class="col-6">
-                                    <dt class="mt-0">Tax Amt</dt>
-                                    <div class="py-2 px-2 bg-light text-end mt-1 rounded">
-                                        <input type="hidden" name="tax_amount" value="0">
-                                        <span class="fw-bold" id="tax_amount">0.00</span>
+                                <div class="row g-2 align-items-center mb-3">
+                                    <div class="col-6">
+                                        <dt class="mt-0">Tax %</dt>
+                                        <input type="number" class="form-control bg-transparent text-white border-secondary text-end"
+                                            step="any" min="0" max="100" name="tax" value="0">
+                                    </div>
+                                    <div class="col-6">
+                                        <dt class="mt-0">Tax Amt</dt>
+                                        <div class="bg-white-10 text-end">
+                                            <input type="hidden" name="tax_amount" value="0">
+                                            <span class="fw-bold" id="tax_amount">0.00</span>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            <dt class="mt-4">Grand Total</dt>
-                            <dd class="text-end grand-total-box rounded shadow-lg mt-1">
-                                <input type="hidden" name="grand_total" value="0">
-                                <input type="hidden" name="tendered_amount" value="0">
-                                <input type="hidden" name="amount_change" value="0">
-                                <span class="h1 fw-bold mb-0 text-white" id="grand_total">0.00</span>
-                            </dd>
-                        </dl>
+                                <dt>Grand Total</dt>
+                                <dd class="text-end grand-total-box mt-1">
+                                    <input type="hidden" name="grand_total" value="0">
+                                    <input type="hidden" name="tendered_amount" value="0">
+                                    <input type="hidden" name="amount_change" value="0">
+                                    <span class="h1 fw-bold mb-0 text-white" id="grand_total">0.00</span>
+                                </dd>
+                            </dl>
+                        </div>
                         
-                        <button class="btn btn-success btn-lg w-100 mt-5 fw-bold shadow" type="submit" id="check_out">
-                            PROCEED TO CHECKOUT
+                        <button class="btn btn-success w-100 shadow" type="submit" id="check_out">
+                            <i class="mdi mdi-cash-multiple me-2"></i>PROCEED TO CHECKOUT
                         </button>
                     </div>
                 </div>
