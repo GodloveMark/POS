@@ -276,28 +276,41 @@
 </div>
 
 <noscript id="item-clone">
-    <tr class="shadow-none">
-        <td class="text-center">
-            <button class="btn btn-link text-danger rem-item p-0" type="button">
-                <i class="mdi mdi-minus-circle h5 mb-0"></i>
-            </button>
-        </td>
-        <td>
-            <input type="hidden" name="product_id[]">
-            <input type="hidden" name="price[]">
-            <input type="number" name="qty[]" min="0" class="form-control form-control-sm text-center border-0 bg-light fw-bold">
-        </td>
-        <td>
-            <div class="product_name fw-bold text-dark"></div>
-            <small class="product_unit text-primary fw-bold" style="font-size: 0.65rem;"></small>
-        </td>
-        <td class="text-end product_price text-muted"></td>
-        <td class="text-end product_total fw-bold text-primary"></td>
-    </tr>
+<tr class="shadow-none">
+    <td class="text-center">
+        <button class="btn btn-link text-danger rem-item p-0" type="button">
+            <i class="mdi mdi-minus-circle h5 mb-0"></i>
+        </button>
+    </td>
+
+    <td>
+        <input type="hidden" name="product_id[]">
+        <input type="number" name="qty[]" min="0"
+            class="form-control form-control-sm text-center border-0 bg-light fw-bold">
+    </td>
+
+    <td>
+        <div class="product_name fw-bold text-dark"></div>
+        <small class="product_unit text-primary fw-bold"></small>
+    </td>
+
+    <td class="text-end">
+        <!-- ✅ ONLY ONE PRICE INPUT -->
+        <input type="number" name="price[]" 
+               class="form-control form-control-sm text-end price-input"
+               step="any" min="0">
+    </td>
+
+    <td class="text-end product_total fw-bold text-primary"></td>
+</tr>
 </noscript>
 
-
 {% endblock pageContent %} {% block ScriptBlock %}
+
+<script>
+    const allowOverride = {{ allow_price_override|yesno:"true,false" }};
+</script>
+
 <script>
 
 ///////////////////////////////////////////////////////////
@@ -487,7 +500,18 @@ $(function() {
 
         tr.find('[name="qty[]"]').val(qty);
         tr.find('[name="product_id[]"]').val(id);
-        tr.find('[name="price[]"]').val(data.price);
+        let priceInput = tr.find('[name="price[]"]');
+        priceInput.val(data.price);
+        
+        if(!allowOverride){
+            priceInput.prop('readonly', true);
+            priceInput.addClass('bg-light');
+        }
+        
+        // 🔥 IMPORTANT: recalc when price changes
+        priceInput.on('input', function(){
+            calc();
+        });
 
         tr.find('.product_name').text(data.name);
         tr.find('.product_unit').text(data.unit_name);
@@ -496,7 +520,9 @@ $(function() {
         $('#POS-field table tbody').append(tr);
 
         calc();
-
+        tr.find('[name="qty[]"]').on('input', function(){
+            calc();
+        });
         tr.find('.rem-item').click(function(){
             tr.remove();
             calc();
@@ -553,11 +579,11 @@ $(function() {
             saveOffline(formData);
         }
 
-    });
+    }); 
 
 });
 
-///////////////////////////////////////////////////////////
+////////////////////////////////////////////////////   ///////
 // SHORTCUTS
 ///////////////////////////////////////////////////////////
 

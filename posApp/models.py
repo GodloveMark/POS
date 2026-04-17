@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.db.models import Sum
 
 
-# Create your models here.
+# Create your models here. 
 
 # class Employees(models.Model):
 #     code = models.CharField(max_length=100,blank=True) 
@@ -338,6 +338,7 @@ class StoreSettings(models.Model):
     enable_low_stock_alert = models.BooleanField(default=True)
     enable_discounts = models.BooleanField(default=True)
     enable_credit_sales = models.BooleanField(default=False)
+    allow_price_override = models.BooleanField(default=False)
     
 
     # 🔹 Business config

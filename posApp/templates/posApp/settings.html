@@ -19,7 +19,7 @@
                         </div>
                     </div>
                 </div>
-
+  
                 <div class="card-body p-5">
                     <form method="post" id="config-form">
                         {% csrf_token %}
@@ -93,6 +93,13 @@
             {% endif %}
         {% endfor %}
     </div>
+    <div class="col-md-6">
+    <label class="form-label fw-bold mb-2">Allow Price Override</label>
+    <div class="form-check form-switch">
+        {{ form.allow_price_override }}
+    </div>
+    <small class="text-muted">Allow cashier to edit product price during sale</small>
+</div>
 </div>
 
                         <div class="mb-5">

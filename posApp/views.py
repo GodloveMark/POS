@@ -831,32 +831,35 @@ def delete_product(request):
 @login_required
 def pos(request):
     user = request.user
- 
-    # Admin / Manager: stores they own
+
+    # ---------------- DETERMINE STORES ----------------
     if user.role in ["admin", "manager"]:
         stores = user.owned_stores.all()
-
-    # Cashier: stores assigned to them
     elif user.role == "cashier":
         stores = user.stores.all()
+    else:
+        stores = Store.objects.none()
 
-    # If user has no store
     if not stores.exists():
         return render(request, "posApp/pos.html", {
             "products": [],
-            "low_stock_products": [],
             "product_json": "[]",
             "msg": "You are not assigned to any store."
         })
 
-    # Load products for all stores this user has access to
+    # ✅ pick ONE store (important!)
+    current_store = stores.first()
+
+    # ---------------- STORE SETTINGS ----------------
+    config = StoreSettings.objects.filter(store=current_store).first()
+
+    # ---------------- PRODUCTS ----------------
     products = Product.objects.filter(
-        store__in=stores
+        store=current_store
     ).annotate(
         total_remaining_quantity=Sum("stock_entries__remaining_quantity")
     )
 
-    # Serialize for JS
     product_json = json.dumps([
         {
             "id": p.id,
@@ -869,7 +872,7 @@ def pos(request):
     return render(request, "posApp/pos.html", {
         "products": products,
         "product_json": product_json,
-        "stores": stores
+        "allow_price_override": config.allow_price_override if config else False
     })
  
 
@@ -908,8 +911,10 @@ def save_pos(request):
         is_credit = request.POST.get('is_credit') == 'true'
         customer_id = request.POST.get('customer_id')
         due_date = request.POST.get('due_date')
+        prices = request.POST.getlist('price[]')
 
         user = request.user
+        
 
          
 
@@ -924,6 +929,10 @@ def save_pos(request):
 
         if not product_ids:
             return JsonResponse({'status': 'failed', 'msg': 'No products selected.'})
+
+
+        settings = getattr(current_store, 'settings', None)
+        allow_override = settings.allow_price_override if settings else False
 
         print("STEP 1: Request received")
         # --- Build cart with validation ---
@@ -948,7 +957,28 @@ def save_pos(request):
             # 🔥 ACTUAL quantity in base unit (kg / ltr)
             actual_qty = qty_units * fraction_value
 
-            price = Decimal(product.price)  # price per 1kg / 1ltr
+           # price = Decimal(product.price)  # price per 1kg / 1ltr
+            system_price = Decimal(product.price)
+
+            # SAFE price extraction
+            try:
+                raw_price = prices[idx]
+                input_price = Decimal(raw_price) if raw_price else system_price
+            except (IndexError, ValueError, TypeError):
+                input_price = system_price
+            
+            # APPLY RULES 
+            if not allow_override: 
+                price = system_price
+            else:
+                if input_price <= 0:
+                    raise ValueError(f"Invalid price for {product.name}")
+            
+                if hasattr(product, "cost_price") and product.cost_price:
+                    if input_price < product.cost_price:
+                        raise ValueError(f"Price for {product.name} cannot be below cost price")
+            
+                price = input_price
 
             cart_items.append({
                 'product': product,
@@ -1016,7 +1046,7 @@ def save_pos(request):
 
             for entry in stock_entries:
                 if qty_to_deduct <= 0:
-                    break
+                    break 
 
                 deduct = min(entry.remaining_quantity, qty_to_deduct)
                 entry.remaining_quantity -= deduct
