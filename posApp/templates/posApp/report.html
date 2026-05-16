@@ -4,39 +4,47 @@
 {% block pageContent %}
 <div class="mdc-layout-grid__cell stretch-card mdc-layout-grid__cell--span-12">
     <div class="mdc-card p-4">
+        
         <!-- Header -->
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h4 class="card-title mb-0">Business Analytics Report</h4>
-            <span class="badge bg-light text-dark border p-2">
-                <i class="mdi mdi-calendar"></i> {{ start_date }} - {{ end_date }}
+        <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+            <div>
+                <h4 class="card-title mb-1 fw-bold text-dark">Business Analytics Report</h4>
+                <p class="text-muted small mb-0">Overview of sales performance, expenditures, and financial margins.</p>
+            </div>
+            <span class="badge bg-light text-dark border p-2 px-3 shadow-sm fs-7">
+                <i class="mdi mdi-calendar text-primary me-1"></i> {{ start_date }} — {{ end_date }}
             </span>
         </div>
 
         <!-- Filter Form -->
-        <div class="card bg-light border-0 mb-4">
-            <div class="card-body">
+        <div class="card bg-light border shadow-sm mb-4">
+            <div class="card-body py-3">
                 <form method="get" class="row g-3 align-items-end">
-                    <div class="col-md-2">
-                        <label class="form-label small fw-bold">Start Date</label>
-                        <input type="date" name="start_date" class="form-control form-control-sm" value="{{ request.GET.start_date }}">
+                    <div class="col-md-3 col-sm-6">
+                        <label class="form-label small fw-bold text-secondary mb-1">Start Date</label>
+                        <div class="input-group input-group-sm">
+                            <input type="date" name="start_date" class="form-control" value="{{ request.GET.start_date }}">
+                        </div>
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-bold">End Date</label>
-                        <input type="date" name="end_date" class="form-control form-control-sm" value="{{ request.GET.end_date }}">
+                    <div class="col-md-3 col-sm-6">
+                        <label class="form-label small fw-bold text-secondary mb-1">End Date</label>
+                        <div class="input-group input-group-sm">
+                            <input type="date" name="end_date" class="form-control" value="{{ request.GET.end_date }}">
+                        </div>
                     </div>
-                    <div class="col-md-5 d-flex align-items-center">
-                        <div class="form-check form-check-inline mt-4">
+                    <div class="col-md-3 d-flex align-items-center justify-content-start pb-1">
+                        <div class="form-check form-check-inline me-3 mb-0">
                             <input class="form-check-input" type="checkbox" name="include_tax" id="include_tax" {% if include_tax %}checked{% endif %}>
-                            <label class="form-check-label small" for="include_tax">Include Tax</label>
+                            <label class="form-check-label small fw-semibold" for="include_tax">Include Tax</label>
                         </div>
-                        <div class="form-check form-check-inline mt-4">
+                        <div class="form-check form-check-inline mb-0">
                             <input class="form-check-input" type="checkbox" name="include_expense" id="include_expense" {% if include_expense %}checked{% endif %}>
-                            <label class="form-check-label small" for="include_expense">Expenses</label>
+                            <label class="form-check-label small fw-semibold" for="include_expense">Expenses</label>
                         </div>
                     </div>
-                    <div class="col-md-3 text-end">
-                        <button type="submit" class="btn btn-primary btn-sm px-4">
-                            <i class="mdi mdi-filter"></i> Apply Filters
+                    <div class="col-md-3 text-md-end text-start">
+                        <button type="submit" class="btn btn-primary btn-sm px-4 w-100 w-md-auto">
+                            <i class="mdi mdi-filter-variant me-1"></i> Apply Filters
                         </button>
                     </div>
                 </form>
@@ -45,37 +53,49 @@
 
         <!-- Metric KPI Cards -->
         <div class="row g-3 mb-4">
-            <div class="col-md">
+            <div class="col-md col-sm-6">
                 <div class="card border-0 border-start border-primary border-4 shadow-sm h-100">
-                    <div class="card-body">
-                        <div class="text-muted small text-uppercase fw-bold">Total Sales</div>
-                        <div class="h4 mb-0 fw-bold">{{ total_sales|intcomma }}</div>
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-muted small text-uppercase fw-bold mb-1">Total Sales</div>
+                            <div class="h3 mb-0 fw-bold text-dark">{{ total_sales|intcomma }}</div>
+                        </div>
+                        <i class="mdi mdi-cash-register text-primary opacity-50 fs-2"></i>
                     </div>
                 </div>
             </div>
-            <div class="col-md">
+            <div class="col-md col-sm-6">
                 <div class="card border-0 border-start border-info border-4 shadow-sm h-100">
-                    <div class="card-body">
-                        <div class="text-muted small text-uppercase fw-bold">COGS</div>
-                        <div class="h4 mb-0 fw-bold">{{ total_cost|intcomma }}</div>
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-muted small text-uppercase fw-bold mb-1">COGS</div>
+                            <div class="h3 mb-0 fw-bold text-dark">{{ total_cost|intcomma }}</div>
+                        </div>
+                        <i class="mdi mdi-truck-delivery text-info opacity-50 fs-2"></i>
                     </div>
                 </div>
             </div>
             {% if include_expense %}
-            <div class="col-md">
+            <div class="col-md col-sm-6">
                 <div class="card border-0 border-start border-warning border-4 shadow-sm h-100">
-                    <div class="card-body">
-                        <div class="text-muted small text-uppercase fw-bold">Expenses</div>
-                        <div class="h4 mb-0 fw-bold text-danger">{{ total_expense|intcomma }}</div>
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-muted small text-uppercase fw-bold mb-1">Expenses</div>
+                            <div class="h3 mb-0 fw-bold text-danger">{{ total_expense|intcomma }}</div>
+                        </div>
+                        <i class="mdi mdi-wallet-giftcard text-warning opacity-50 fs-2"></i>
                     </div>
                 </div>
             </div>
             {% endif %}
-            <div class="col-md">
+            <div class="col-md col-sm-6">
                 <div class="card border-0 border-start border-success border-4 shadow-sm h-100">
-                    <div class="card-body">
-                        <div class="text-muted small text-uppercase fw-bold">Net Profit</div>
-                        <div class="h4 mb-0 fw-bold text-success">{{ profit|intcomma }}</div>
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-muted small text-uppercase fw-bold mb-1">Net Profit</div>
+                            <div class="h3 mb-0 fw-bold text-success">{{ profit|intcomma }}</div>
+                        </div>
+                        <i class="mdi mdi-trending-up text-success opacity-50 fs-2"></i>
                     </div>
                 </div>
             </div>
@@ -85,55 +105,51 @@
         <div class="row g-4">
             <!-- Left Side: Recent Transactions Table Card -->
             <div class="col-lg-7">
-                <div class="card shadow-sm border-0">
-                    <div class="card-header bg-white py-3">
-                        <h6 class="mb-0 fw-bold">Recent Transactions</h6>
+                <div class="card shadow-sm border h-100">
+                    <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
+                        <h6 class="mb-0 fw-bold text-dark"><i class="mdi mdi-history me-1 text-muted"></i> Recent Transactions</h6>
+                        <span class="text-muted small">Click row to view receipt</span>
                     </div>
                     
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light small text-uppercase text-muted">
+                            <thead class="table-light small text-uppercase text-muted border-bottom">
                                 <tr>
-                                    <th class="px-3" style="width: 15%;">Date</th>
-                                    <th style="width: 20%;">Code</th>
+                                    <th class="px-3" style="width: 18%;">Date</th>
+                                    <th style="width: 22%;">Code</th>
                                     <th style="width: 20%;">Sub Total</th>
-                                    <th class="text-end" style="width: 20%;">Tax</th>
+                                    <th class="text-end" style="width: 15%;">Tax</th>
                                     <th class="text-end px-3" style="width: 25%;">Grand Total</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for sale in sales %}
-                                <!-- Combined native HTML dataset attributes handle popup triggering reliably -->
-                                <tr class="sale-row" 
-                                    data-id="{{ sale.id }}" 
-                                    data-bs-toggle="modal" 
-                                    data-bs-target="#receiptModal" 
-                                    style="cursor: pointer;">
+                                <tr class="sale-row" data-id="{{ sale.id }}" style="cursor: pointer;">
                                     <td class="px-3 small text-secondary">
                                         {{ sale.date_added|date:"M d, Y" }}
                                     </td>
                                     <td>
-                                        <span class="text-primary fw-semibold font-monospace">
+                                        <span class="badge bg-light text-primary border fw-semibold font-monospace">
                                             {{ sale.code }}
                                         </span>
                                     </td>
                                     <td>
-                                        <span class="text-success fw-semibold">
+                                        <span class="text-dark font-monospace">
                                             {{ sale.sub_total|intcomma }}
                                         </span>
                                     </td>
-                                    <td class="text-end text-muted small">
+                                    <td class="text-end text-muted small font-monospace">
                                         {{ sale.tax_amount|intcomma }}
                                     </td>
-                                    <td class="text-end px-3 fw-bold text-dark">
+                                    <td class="text-end px-3 fw-bold text-dark font-monospace">
                                         {{ sale.grand_total|intcomma }}
                                     </td>
                                 </tr>
                                 {% empty %}
                                 <tr>
                                     <td colspan="5" class="text-center py-5 text-muted">
-                                        <i class="bi bi-inbox fs-4 d-block mb-2"></i>
-                                        No transactions found.
+                                        <i class="mdi mdi-inbox-remove d-block fs-3 mb-2 opacity-50"></i>
+                                        No transactions found in this period.
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -143,10 +159,10 @@
 
                     <!-- Scoped Pagination Component Interface inside Left Layout Grid Card -->
                     {% if sales.has_other_pages %}
-                    <div class="card-footer bg-white border-top py-3">
+                    <div class="card-footer bg-white border-top py-3 mt-auto">
                         <div class="d-flex justify-content-between align-items-center">
                             <div class="small text-muted">
-                                Showing {{ sales.start_index }}-{{ sales.end_index }} of {{ sales.paginator.count }}
+                                Showing <strong>{{ sales.start_index }}-{{ sales.end_index }}</strong> of <strong>{{ sales.paginator.count }}</strong>
                             </div>
                             <nav aria-label="Table navigation">
                                 <ul class="pagination pagination-sm mb-0">
@@ -187,126 +203,189 @@
 
             <!-- Right Side: Visual Chart Analytics Trend Column -->
             <div class="col-lg-5">
-                <div class="card shadow-sm border-0 h-100">
+                <div class="card shadow-sm border h-100">
                     <div class="card-header bg-white py-3">
-                        <h6 class="mb-0 fw-bold">Expenditure Trend</h6>
+                        <h6 class="mb-0 fw-bold text-dark"><i class="mdi mdi-chart-line me-1 text-muted"></i> Expenditure Trend</h6>
                     </div>
-                    <div class="card-body">
-                        <canvas id="expenditureChart" style="min-height: 250px;"></canvas>
+                    <div class="card-body d-flex align-items-center justify-content-center">
+                        <div class="w-100">
+                            <canvas id="expenditureChart" style="min-height: 260px; max-height: 260px;"></canvas>
+                        </div>
                     </div>
                 </div>
             </div>
         </div> <!-- End Main Grid Layout Split Container -->
 
+        <!-- PRODUCT ANALYTICS -->
+        <!-- PRODUCT ANALYTICS -->
+        <div class="card shadow-sm border mt-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center position-sticky top-0 style-sticky-header">
+                <h6 class="mb-0 fw-bold text-dark">
+                    <i class="mdi mdi-cube-outline me-1 text-muted"></i> Product Performance Analytics
+                </h6>
+                <a href="{% url 'export-sales-report' %}?start_date={{ start_date }}&end_date={{ end_date }}" class="btn btn-success btn-sm font-semibold shadow-sm">
+                    <i class="mdi mdi-file-excel me-1"></i> Export Excel
+                </a>
+            </div>
+
+            <!-- Scrollable Wrapper Container -->
+            <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                <table class="table table-hover align-middle mb-0">
+                    <!-- Note: position-sticky and bg-light keeps the header visible while scrolling -->
+                    <thead class="table-light small text-uppercase text-muted border-bottom position-sticky top-0" style="z-index: 1; background-color: #f8f9fa;">
+                        <tr>
+                            <th class="px-3">Product</th>
+                            <th class="text-center">Stock Available</th>
+                            <th class="text-center">Qty Sold</th>
+                            <th class="text-end">Cost Price</th>
+                            <th class="text-end">Selling Price</th>
+                            <th class="text-end">Revenue</th>
+                            <th class="text-end">Profit / Loss</th>
+                            <th class="text-center">Margin %</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in product_analytics %}
+                        <tr>
+                            <!-- PRODUCT -->
+                            <td class="px-3">
+                                <div class="fw-bold text-dark mb-0">{{ item.product.name }}</div>
+                                <span class="badge bg-light text-muted border font-monospace px-1 py-0" style="font-size: 0.75rem;">
+                                    {{ item.product.code }}
+                                </span>
+                            </td>
+
+                            <!-- STOCK -->
+                            <td class="text-center">
+                                {% if item.stock_available <= item.product.low_stock_threshold %}
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2">
+                                        {{ item.stock_available|floatformat:2 }} <small class="text-muted">Low</small>
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2">
+                                        {{ item.stock_available|floatformat:2 }}
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <!-- SOLD -->
+                            <td class="text-center fw-bold text-dark font-monospace">
+                                {{ item.qty_sold|floatformat:2 }}
+                            </td>
+
+                            <!-- COST -->
+                            <td class="text-end font-monospace text-secondary">
+                                {{ item.cost_price|intcomma }}
+                            </td>
+
+                            <!-- SELL -->
+                            <td class="text-end font-monospace text-secondary">
+                                {{ item.selling_price|intcomma }}
+                            </td>
+
+                            <!-- REVENUE -->
+                            <td class="text-end fw-bold text-primary font-monospace">
+                                {{ item.revenue|intcomma }}
+                            </td>
+
+                            <!-- PROFIT -->
+                            <td class="text-end fw-bold font-monospace">
+                                {% if item.profit >= 0 %}
+                                    <span class="text-success">+{{ item.profit|intcomma }}</span>
+                                {% else %}
+                                    <span class="text-danger">{{ item.profit|intcomma }}</span>
+                                {% endif %}
+                            </td>
+
+                            <!-- MARGIN -->
+                            <td class="text-center">
+                                {% if item.margin >= 0 %}
+                                    <span class="badge bg-success font-monospace">{{ item.margin|floatformat:1 }}%</span>
+                                {% else %}
+                                    <span class="badge bg-danger font-monospace">{{ item.margin|floatformat:1 }}%</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center py-5 text-muted">
+                                <i class="mdi mdi-chart-arc d-block fs-3 mb-2 opacity-50"></i>
+                                No analytics data available for selected tracking filters.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
     </div>
 </div>
 
 <!-- Receipt Modal -->
-<div class="modal fade" id="receiptModal" tabindex="-1">
-    <div class="modal-dialog modal-xl modal-dialog-centered">
-        <div class="modal-content">
-
-            <div class="modal-header">
-                <h5 class="modal-title">
-                    Transaction Receipt
+<div class="modal fade" id="receiptModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content shadow-lg">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold text-dark">
+                    <i class="mdi mdi-receipt me-1 text-muted"></i> Transaction Receipt
                 </h5>
-
-                <button type="button"
-                        class="btn-close"
-                        data-bs-dismiss="modal">
-                </button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-
-            <div class="modal-body"
-                 id="receiptModalBody"
-                 style="min-height:600px;">
-
-                <div class="text-center p-5">
-                    Loading receipt...
+            <div class="modal-body" id="receiptModalBody" style="min-height:400px; background-color: #fafafa;">
+                <div class="d-flex justify-content-center align-items-center h-100" style="min-height: 350px;">
+                    <div class="text-center text-muted">
+                        <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
+                        <div class="small">Retrieving secure invoice details...</div>
+                    </div>
                 </div>
-
             </div>
-
         </div>
     </div>
 </div>
+
 <script>
-
 document.addEventListener("DOMContentLoaded", function () {
-
     const saleRows = document.querySelectorAll('.sale-row');
+    const modalElement = document.getElementById('receiptModal');
+    // Bootstrap Modal Instance initialized once safely
+    const bsModalInstance = new bootstrap.Modal(modalElement);
+    const modalBody = document.getElementById('receiptModalBody');
 
-    saleRows.forEach(function(row){
-
-        row.addEventListener('click', function(){
-
+    saleRows.forEach(function(row) {
+        row.addEventListener('click', function() {
             const saleId = this.dataset.id;
 
-            const modalBody =
-                document.getElementById('receiptModalBody');
-
+            // Reset modal body content to loader view state
             modalBody.innerHTML = `
-                <div class="text-center p-5">
-                    Loading receipt...
-                </div>
-            `;
+                <div class="d-flex justify-content-center align-items-center h-100" style="min-height: 350px;">
+                    <div class="text-center text-muted">
+                        <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
+                        <div class="small">Retrieving secure invoice details...</div>
+                    </div>
+                </div>`;
 
-            const modalElement =
-                document.getElementById('receiptModal');
-
-            const modal =
-                new bootstrap.Modal(modalElement);
-
-            modal.show();
+            bsModalInstance.show();
 
             fetch(`/receipt-modal/?id=${saleId}`)
-            .then(response => response.text())
+            .then(response => {
+                if (!response.ok) throw new Error('Network error response');
+                return response.text();
+            })
             .then(html => {
-
                 modalBody.innerHTML = html;
-
             })
             .catch(error => {
-
                 modalBody.innerHTML = `
-                    <div class="alert alert-danger">
-                        Failed to load receipt.
-                    </div>
-                `;
-
-                console.error(error);
-
+                    <div class="p-4 text-center">
+                        <div class="alert alert-danger d-inline-block mx-auto small mb-0">
+                            <i class="mdi mdi-alert-circle me-1"></i> Failed to correctly load transaction statement.
+                        </div>
+                    </div>`;
+                console.error("Fetch Exception Error:", error);
             });
-
         });
-
     });
-
-    /////////////////////////////////////////////////////
-    // CLEAN MODAL AFTER CLOSE
-    /////////////////////////////////////////////////////
-
-    const receiptModal =
-        document.getElementById('receiptModal');
-
-    receiptModal.addEventListener(
-        'hidden.bs.modal',
-        function () {
-
-            // remove backdrop
-            document.querySelectorAll('.modal-backdrop')
-            .forEach(el => el.remove());
-
-            // unlock body
-            document.body.classList.remove('modal-open');
-
-            document.body.style.overflow = 'auto';
-            document.body.style.paddingRight = '';
-
-        }
-    );
-
 });
-
 </script>
 {% endblock pageContent %}

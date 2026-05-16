@@ -88,4 +88,5 @@ urlpatterns = [
     # path('view_employee', views.view_employee, name="view-employee-page"),
     path('receipt-modal/', views.receipt, name='receipt-modal'),
     path('receipt/', views.receipt, name='receipt'),
+    path('export-sales-report/',views.export_sales_report,name='export-sales-report'),
 ]

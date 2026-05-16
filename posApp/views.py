@@ -21,6 +21,11 @@ from django.db.models import Sum, F, ExpressionWrapper, DecimalField
 from django.views.decorators.http import require_POST
 from django.db import models
 from decimal import Decimal
+import openpyxl
+from decimal import Decimal
+from django.http import HttpResponse
+from openpyxl.styles import Font
+from openpyxl.utils import get_column_letter
 
 
 
@@ -1563,6 +1568,192 @@ def check_store_subscription(request):
     return None
 
 
+
+@login_required
+@admin_manager_only
+def export_sales_report(request):
+
+    # =====================================================
+    # STORE
+    # =====================================================
+    store = Store.objects.filter(
+        owner=request.user
+    ).first()
+
+    if not store:
+        return HttpResponse("No store assigned.")
+
+    # =====================================================
+    # FILTERS
+    # =====================================================
+    start_date = request.GET.get('start_date')
+    end_date = request.GET.get('end_date')
+
+    if not start_date or not end_date:
+        today = timezone.now().date()
+        start_date = today
+        end_date = today
+
+    # =====================================================
+    # SALES
+    # =====================================================
+    sales_queryset = Sales.objects.filter(
+        store=store,
+        date_added__date__range=[start_date, end_date]
+    )
+
+    # =====================================================
+    # CREATE WORKBOOK
+    # =====================================================
+    wb = openpyxl.Workbook()
+
+    ws = wb.active
+
+    ws.title = "Sales Report"
+
+    # =====================================================
+    # HEADERS
+    # =====================================================
+    headers = [
+
+        "Date",
+        "Product",
+        "Stock Available",
+        "Qty Sold",
+        "Cost Price",
+        "Selling Price",
+        "Revenue",
+        "Profit",
+        "Margin %",
+
+    ]
+
+    ws.append(headers)
+
+    # bold header
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+
+    # =====================================================
+    # PRODUCTS
+    # =====================================================
+    products = Product.objects.filter(
+    store=store,
+    salesitem__sale__in=sales_queryset
+    ).distinct().order_by('name')
+
+    for product in products:
+
+        # ---------------------------------------------
+        # ITEMS
+        # ---------------------------------------------
+        items = SalesItem.objects.filter(
+            sale__in=sales_queryset,
+            product=product
+        )
+
+        # ---------------------------------------------
+        # QTY SOLD
+        # ---------------------------------------------
+        qty_sold = items.aggregate(
+            total=Sum('qty')
+        )['total'] or Decimal("0.000")
+
+        # ---------------------------------------------
+        # REVENUE
+        # ---------------------------------------------
+        revenue = items.aggregate(
+            total=Sum('total')
+        )['total'] or Decimal("0.00")
+
+        # ---------------------------------------------
+        # COST
+        # ---------------------------------------------
+        total_cost = (
+            Decimal(str(qty_sold)) *
+            Decimal(str(product.cost_price or 0))
+        )
+
+        # ---------------------------------------------
+        # PROFIT
+        # ---------------------------------------------
+        profit = Decimal(str(revenue)) - total_cost
+
+        # ---------------------------------------------
+        # MARGIN
+        # ---------------------------------------------
+        margin = Decimal("0.00")
+
+        if revenue and Decimal(str(revenue)) > 0:
+
+            margin = (
+                profit / Decimal(str(revenue))
+            ) * 100
+
+        # ---------------------------------------------
+        # STOCK
+        # ---------------------------------------------
+        stock_available = product.get_remaining_quantity(store)
+
+        # ---------------------------------------------
+        # ROW
+        # ---------------------------------------------
+        ws.append([
+
+            str(start_date) + " to " + str(end_date),
+
+            product.name,
+
+            float(stock_available),
+
+            float(qty_sold),
+
+            float(product.cost_price or 0),
+
+            float(product.price or 0),
+
+            float(revenue),
+
+            float(profit),
+
+            round(float(margin), 2),
+
+        ])
+
+    # =====================================================
+    # AUTO WIDTH
+    # =====================================================
+    for column_cells in ws.columns:
+
+        length = max(
+            len(str(cell.value or ""))
+            for cell in column_cells
+        )
+
+        col_letter = get_column_letter(
+            column_cells[0].column
+        )
+
+        ws.column_dimensions[col_letter].width = length + 5
+
+    # =====================================================
+    # RESPONSE
+    # =====================================================
+    response = HttpResponse(
+        content_type=
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+
+    response[
+        'Content-Disposition'
+    ] = f'attachment; filename=Sales_Report_{start_date}_{end_date}.xlsx'
+
+    wb.save(response)
+
+    return response
+
+
+
 from django.utils import timezone
 from datetime import datetime
 from .models import Sales, SalesItem, Expenditure, Product
@@ -1578,13 +1769,35 @@ from django.utils import timezone
 import calendar
 
 
+# views.py
+
+from decimal import Decimal
+import calendar
+
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Sum
+from django.shortcuts import render
+from django.utils import timezone
+
+from .models import (
+    Store,
+    Sales,
+    SalesItem,
+    Product,
+    Expenditure,
+)
+
+
+
+
 @login_required
 @admin_manager_only
 def report_view(request):
 
-    # =========================================
+    # =========================================================
     # STORE
-    # =========================================
+    # =========================================================
     store = Store.objects.filter(
         owner=request.user
     ).first()
@@ -1598,9 +1811,9 @@ def report_view(request):
             }
         )
 
-    # =========================================
+    # =========================================================
     # FILTERS
-    # =========================================
+    # =========================================================
     start_date = request.GET.get('start_date')
     end_date = request.GET.get('end_date')
 
@@ -1613,62 +1826,62 @@ def report_view(request):
         start_date = today
         end_date = today
 
-    # =========================================
+    # =========================================================
     # SALES QUERYSET
-    # =========================================
+    # =========================================================
     sales_queryset = Sales.objects.filter(
         store=store,
         date_added__date__range=[start_date, end_date]
     ).order_by('-date_added')
 
-    # =========================================
+    # =========================================================
     # TOTAL SALES
-    # =========================================
+    # =========================================================
     if include_tax:
 
         total_sales = sum(
-            Decimal(str(s.grand_total))
+            Decimal(str(s.grand_total or 0))
             for s in sales_queryset
         )
 
         tax_amount = sum(
-            Decimal(str(s.tax_amount))
+            Decimal(str(s.tax_amount or 0))
             for s in sales_queryset
         )
 
     else:
 
         total_sales = sum(
-            Decimal(str(s.sub_total))
+            Decimal(str(s.sub_total or 0))
             for s in sales_queryset
         )
 
         tax_amount = Decimal("0.00")
 
-    # =========================================
-    # SALE ITEMS
-    # =========================================
-    sale_items = SalesItem.objects.filter(
+    # =========================================================
+    # SALES ITEMS
+    # =========================================================
+    sale_items_queryset = SalesItem.objects.filter(
         sale__in=sales_queryset
     )
 
-    # =========================================
+    # =========================================================
     # TOTAL COST
-    # =========================================
+    # =========================================================
     total_cost = Decimal("0.00")
 
-    for item in sale_items:
+    for item in sale_items_queryset:
 
-        if item.product and item.product.cost_price:
+        if item.product:
 
             total_cost += (
-                Decimal(str(item.qty)) *
-                Decimal(str(item.product.cost_price))
+                Decimal(str(item.qty or 0)) *
+                Decimal(str(item.product.cost_price or 0))
             )
 
-    # =========================================
+    # =========================================================
     # EXPENSES
-    # =========================================
+    # =========================================================
     total_expense = Decimal("0.00")
 
     if include_expense:
@@ -1679,18 +1892,117 @@ def report_view(request):
         )
 
         total_expense = sum(
-            Decimal(str(e.amount))
-            for e in expenses
+            Decimal(str(exp.amount or 0))
+            for exp in expenses
         )
 
-    # =========================================
+    # =========================================================
     # PROFIT
-    # =========================================
+    # =========================================================
     profit = total_sales - total_cost - total_expense
 
-    # =========================================
+    # =========================================================
+    # PRODUCT ANALYTICS
+    # =========================================================
+    products = Product.objects.filter(
+    store=store,
+    salesitem__sale__in=sales_queryset
+    ).distinct().order_by('name')
+    product_analytics = []
+
+    for product in products:
+
+        # -----------------------------------------
+        # ITEMS SOLD FOR THIS PRODUCT
+        # -----------------------------------------
+        product_sale_items = sale_items_queryset.filter(
+            product=product
+        )
+
+        # -----------------------------------------
+        # QUANTITY SOLD
+        # -----------------------------------------
+        qty_sold = product_sale_items.aggregate(
+            total=Sum('qty')
+        )['total'] or Decimal("0.000")
+
+        # -----------------------------------------
+        # REVENUE
+        # -----------------------------------------
+        revenue = product_sale_items.aggregate(
+            total=Sum('total')
+        )['total'] or Decimal("0.00")
+
+        # -----------------------------------------
+        # COST
+        # -----------------------------------------
+        cost_price = Decimal(str(product.cost_price or 0))
+
+        total_product_cost = (
+            Decimal(str(qty_sold)) * cost_price
+        )
+
+        # -----------------------------------------
+        # PROFIT
+        # -----------------------------------------
+        product_profit = (
+            Decimal(str(revenue)) - total_product_cost
+        )
+
+        # -----------------------------------------
+        # PROFIT MARGIN
+        # -----------------------------------------
+        margin = Decimal("0.00")
+
+        if revenue and Decimal(str(revenue)) > 0:
+
+            margin = (
+                (product_profit / Decimal(str(revenue))) * 100
+            )
+
+        # -----------------------------------------
+        # REAL FIFO STOCK AVAILABLE
+        # -----------------------------------------
+        stock_available = product.get_remaining_quantity(store)
+
+        # -----------------------------------------
+        # APPEND
+        # -----------------------------------------
+        product_analytics.append({
+
+            'product': product,
+
+            'stock_available': Decimal(
+                str(stock_available or 0)
+            ),
+
+            'qty_sold': Decimal(
+                str(qty_sold or 0)
+            ),
+
+            'cost_price': cost_price,
+
+            'selling_price': Decimal(
+                str(product.price or 0)
+            ),
+
+            'revenue': Decimal(
+                str(revenue or 0)
+            ),
+
+            'profit': Decimal(
+                str(product_profit or 0)
+            ),
+
+            'margin': Decimal(
+                str(margin or 0)
+            ),
+
+        })
+
+    # =========================================================
     # MONTHLY EXPENSE CHART
-    # =========================================
+    # =========================================================
     year = timezone.now().year
 
     months = [
@@ -1700,46 +2012,63 @@ def report_view(request):
 
     monthly_expenses = []
 
-    for m in range(1, 13):
+    for month in range(1, 13):
 
         total = Expenditure.objects.filter(
             store=store,
             date_spent__year=year,
-            date_spent__month=m
+            date_spent__month=month
         ).aggregate(
             total=Sum('amount')
         )['total'] or Decimal("0.00")
 
         monthly_expenses.append(float(total))
 
-    # =========================================
+    # =========================================================
     # PAGINATION
-    # =========================================
+    # =========================================================
     paginator = Paginator(sales_queryset, 10)
 
     page_number = request.GET.get('page')
 
     sales = paginator.get_page(page_number)
 
-    # =========================================
+    # =========================================================
     # CONTEXT
-    # =========================================
+    # =========================================================
     context = {
 
+        # -----------------------------------------
+        # SALES
+        # -----------------------------------------
         'sales': sales,
 
+        # -----------------------------------------
+        # FILTERS
+        # -----------------------------------------
         'start_date': start_date,
         'end_date': end_date,
 
+        'include_tax': include_tax,
+        'include_expense': include_expense,
+
+        # -----------------------------------------
+        # KPI
+        # -----------------------------------------
         'total_sales': total_sales,
         'total_cost': total_cost,
         'tax_amount': tax_amount,
         'total_expense': total_expense,
         'profit': profit,
 
-        'include_tax': include_tax,
-        'include_expense': include_expense,
+        # -----------------------------------------
+        # ANALYTICS
+        # -----------------------------------------
+        'product_analytics': product_analytics,
 
+        # -----------------------------------------
+        # CHARTS
+        # -----------------------------------------
         'months': months,
         'monthly_expenses': monthly_expenses,
     }
