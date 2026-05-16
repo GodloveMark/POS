@@ -4,6 +4,7 @@
 {% block pageContent %}
 <div class="mdc-layout-grid__cell stretch-card mdc-layout-grid__cell--span-12">
     <div class="mdc-card p-4">
+        <!-- Header -->
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h4 class="card-title mb-0">Business Analytics Report</h4>
             <span class="badge bg-light text-dark border p-2">
@@ -11,6 +12,7 @@
             </span>
         </div>
 
+        <!-- Filter Form -->
         <div class="card bg-light border-0 mb-4">
             <div class="card-body">
                 <form method="get" class="row g-3 align-items-end">
@@ -27,8 +29,6 @@
                             <input class="form-check-input" type="checkbox" name="include_tax" id="include_tax" {% if include_tax %}checked{% endif %}>
                             <label class="form-check-label small" for="include_tax">Include Tax</label>
                         </div>
-
-                        
                         <div class="form-check form-check-inline mt-4">
                             <input class="form-check-input" type="checkbox" name="include_expense" id="include_expense" {% if include_expense %}checked{% endif %}>
                             <label class="form-check-label small" for="include_expense">Expenses</label>
@@ -43,8 +43,9 @@
             </div>
         </div>
 
-        <div class="row mb-4">
-            <div class="col-md-3">
+        <!-- Metric KPI Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-md">
                 <div class="card border-0 border-start border-primary border-4 shadow-sm h-100">
                     <div class="card-body">
                         <div class="text-muted small text-uppercase fw-bold">Total Sales</div>
@@ -52,7 +53,7 @@
                     </div>
                 </div>
             </div>
-            <div class="col-md-3">
+            <div class="col-md">
                 <div class="card border-0 border-start border-info border-4 shadow-sm h-100">
                     <div class="card-body">
                         <div class="text-muted small text-uppercase fw-bold">COGS</div>
@@ -61,7 +62,7 @@
                 </div>
             </div>
             {% if include_expense %}
-            <div class="col-md-3">
+            <div class="col-md">
                 <div class="card border-0 border-start border-warning border-4 shadow-sm h-100">
                     <div class="card-body">
                         <div class="text-muted small text-uppercase fw-bold">Expenses</div>
@@ -70,7 +71,7 @@
                 </div>
             </div>
             {% endif %}
-            <div class="col-md-3">
+            <div class="col-md">
                 <div class="card border-0 border-start border-success border-4 shadow-sm h-100">
                     <div class="card-body">
                         <div class="text-muted small text-uppercase fw-bold">Net Profit</div>
@@ -80,82 +81,111 @@
             </div>
         </div>
 
-        <div class="row">
+        <!-- Main Grid Layout Split Container -->
+        <div class="row g-4">
+            <!-- Left Side: Recent Transactions Table Card -->
             <div class="col-lg-7">
                 <div class="card shadow-sm border-0">
                     <div class="card-header bg-white py-3">
                         <h6 class="mb-0 fw-bold">Recent Transactions</h6>
                     </div>
+                    
                     <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-        <thead class="bg-light">
-            <tr>
-                <th class="px-3 border-0">Date</th>
-                <th class="border-0">Code</th>
-                <th class="text-end border-0">Tax</th>
-                <th class="text-end px-3 border-0">Total</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for sale in sales %}
-            <tr>
-                <td class="px-3 small">{{ sale.date_added|date:"M d, Y" }}</td>
-                <td><code class="text-primary fw-bold">{{ sale.code }}</code></td>
-                <td class="text-end text-muted small">{{ sale.tax_amount|intcomma }}</td>
-                <td class="text-end px-3 fw-bold">{{ sale.grand_total|intcomma }}</td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="4" class="text-center py-4 text-muted">No transactions found.</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light small text-uppercase text-muted">
+                                <tr>
+                                    <th class="px-3" style="width: 15%;">Date</th>
+                                    <th style="width: 20%;">Code</th>
+                                    <th style="width: 20%;">Sub Total</th>
+                                    <th class="text-end" style="width: 20%;">Tax</th>
+                                    <th class="text-end px-3" style="width: 25%;">Grand Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for sale in sales %}
+                                <!-- Combined native HTML dataset attributes handle popup triggering reliably -->
+                                <tr class="sale-row" 
+                                    data-id="{{ sale.id }}" 
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#receiptModal" 
+                                    style="cursor: pointer;">
+                                    <td class="px-3 small text-secondary">
+                                        {{ sale.date_added|date:"M d, Y" }}
+                                    </td>
+                                    <td>
+                                        <span class="text-primary fw-semibold font-monospace">
+                                            {{ sale.code }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="text-success fw-semibold">
+                                            {{ sale.sub_total|intcomma }}
+                                        </span>
+                                    </td>
+                                    <td class="text-end text-muted small">
+                                        {{ sale.tax_amount|intcomma }}
+                                    </td>
+                                    <td class="text-end px-3 fw-bold text-dark">
+                                        {{ sale.grand_total|intcomma }}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center py-5 text-muted">
+                                        <i class="bi bi-inbox fs-4 d-block mb-2"></i>
+                                        No transactions found.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
 
-{% if sales.has_other_pages %}
-<div class="card-footer bg-white border-top py-3">
-    <div class="d-flex justify-content-between align-items-center">
-        <div class="small text-muted">
-            Showing {{ sales.start_index }}-{{ sales.end_index }} of {{ sales.paginator.count }}
-        </div>
-        <nav aria-label="Table navigation">
-            <ul class="pagination pagination-sm mb-0">
-                {% if sales.has_previous %}
-                    <li class="page-item">
-                        <a class="page-link" href="?page=1&start_date={{ request.GET.start_date }}&end_date={{ request.GET.end_date }}&include_tax={{ request.GET.include_tax }}&include_expense={{ request.GET.include_expense }}" aria-label="First">
-                            <i class="mdi mdi-chevron-double-left"></i>
-                        </a>
-                    </li>
-                    <li class="page-item">
-                        <a class="page-link" href="?page={{ sales.previous_page_number }}&start_date={{ request.GET.start_date }}&end_date={{ request.GET.end_date }}&include_tax={{ request.GET.include_tax }}&include_expense={{ request.GET.include_expense }}">Prev</a>
-                    </li>
-                {% else %}
-                    <li class="page-item disabled"><span class="page-link">Prev</span></li>
-                {% endif %}
+                    <!-- Scoped Pagination Component Interface inside Left Layout Grid Card -->
+                    {% if sales.has_other_pages %}
+                    <div class="card-footer bg-white border-top py-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="small text-muted">
+                                Showing {{ sales.start_index }}-{{ sales.end_index }} of {{ sales.paginator.count }}
+                            </div>
+                            <nav aria-label="Table navigation">
+                                <ul class="pagination pagination-sm mb-0">
+                                    {% if sales.has_previous %}
+                                        <li class="page-item">
+                                            <a class="page-link" href="?page=1&start_date={{ request.GET.start_date }}&end_date={{ request.GET.end_date }}&include_tax={{ request.GET.include_tax }}&include_expense={{ request.GET.include_expense }}" aria-label="First">
+                                                <i class="mdi mdi-chevron-double-left"></i>
+                                            </a>
+                                        </li>
+                                        <li class="page-item">
+                                            <a class="page-link" href="?page={{ sales.previous_page_number }}&start_date={{ request.GET.start_date }}&end_date={{ request.GET.end_date }}&include_tax={{ request.GET.include_tax }}&include_expense={{ request.GET.include_expense }}">Prev</a>
+                                        </li>
+                                    {% else %}
+                                        <li class="page-item disabled"><span class="page-link">Prev</span></li>
+                                    {% endif %}
 
-                <li class="page-item active"><span class="page-link">{{ sales.number }}</span></li>
+                                    <li class="page-item active"><span class="page-link">{{ sales.number }}</span></li>
 
-                {% if sales.has_next %}
-                    <li class="page-item">
-                        <a class="page-link" href="?page={{ sales.next_page_number }}&start_date={{ request.GET.start_date }}&end_date={{ request.GET.end_date }}&include_tax={{ request.GET.include_tax }}&include_expense={{ request.GET.include_expense }}">Next</a>
-                    </li>
-                    <li class="page-item">
-                        <a class="page-link" href="?page={{ sales.paginator.num_pages }}&start_date={{ request.GET.start_date }}&end_date={{ request.GET.end_date }}&include_tax={{ request.GET.include_tax }}&include_expense={{ request.GET.include_expense }}" aria-label="Last">
-                            <i class="mdi mdi-chevron-double-right"></i>
-                        </a>
-                    </li>
-                {% else %}
-                    <li class="page-item disabled"><span class="page-link">Next</span></li>
-                {% endif %}
-            </ul>
-        </nav>
-    </div>
-</div>
-{% endif %}
+                                    {% if sales.has_next %}
+                                        <li class="page-item">
+                                            <a class="page-link" href="?page={{ sales.next_page_number }}&start_date={{ request.GET.start_date }}&end_date={{ request.GET.end_date }}&include_tax={{ request.GET.include_tax }}&include_expense={{ request.GET.include_expense }}">Next</a>
+                                        </li>
+                                        <li class="page-item">
+                                            <a class="page-link" href="?page={{ sales.paginator.num_pages }}&start_date={{ request.GET.start_date }}&end_date={{ request.GET.end_date }}&include_tax={{ request.GET.include_tax }}&include_expense={{ request.GET.include_expense }}" aria-label="Last">
+                                                <i class="mdi mdi-chevron-double-right"></i>
+                                            </a>
+                                        </li>
+                                    {% else %}
+                                        <li class="page-item disabled"><span class="page-link">Next</span></li>
+                                    {% endif %}
+                                </ul>
+                            </nav>
+                        </div>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
 
+            <!-- Right Side: Visual Chart Analytics Trend Column -->
             <div class="col-lg-5">
                 <div class="card shadow-sm border-0 h-100">
                     <div class="card-header bg-white py-3">
@@ -166,53 +196,117 @@
                     </div>
                 </div>
             </div>
-        </div>
+        </div> <!-- End Main Grid Layout Split Container -->
+
     </div>
 </div>
 
-<script>
-document.addEventListener("DOMContentLoaded", function() {
-    const ctx = document.getElementById('expenditureChart').getContext('2d');
-    
-    // Create a gradient for the chart
-    const gradient = ctx.createLinearGradient(0, 0, 0, 400);
-    gradient.addColorStop(0, 'rgba(78, 115, 223, 0.8)');
-    gradient.addColorStop(1, 'rgba(78, 115, 223, 0.2)');
+<!-- Receipt Modal -->
+<div class="modal fade" id="receiptModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
 
-    new Chart(ctx, {
-        type: 'line', // Line charts often look cleaner for trends
-        data: {
-            labels: {{ months|safe }},
-            datasets: [{
-                label: 'Expenditure',
-                data: {{ monthly_expenses|safe }},
-                fill: true,
-                backgroundColor: gradient,
-                borderColor: '#4e73df',
-                pointBackgroundColor: '#4e73df',
-                tension: 0.3,
-                borderWidth: 2
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                x: { grid: { display: false } },
-                y: {
-                    beginAtZero: true,
-                    ticks: {
-                        callback: function(value) {
-                            return value.toLocaleString();
-                        }
-                    }
-                }
-            }
-        }
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    Transaction Receipt
+                </h5>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal">
+                </button>
+            </div>
+
+            <div class="modal-body"
+                 id="receiptModalBody"
+                 style="min-height:600px;">
+
+                <div class="text-center p-5">
+                    Loading receipt...
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+</div>
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const saleRows = document.querySelectorAll('.sale-row');
+
+    saleRows.forEach(function(row){
+
+        row.addEventListener('click', function(){
+
+            const saleId = this.dataset.id;
+
+            const modalBody =
+                document.getElementById('receiptModalBody');
+
+            modalBody.innerHTML = `
+                <div class="text-center p-5">
+                    Loading receipt...
+                </div>
+            `;
+
+            const modalElement =
+                document.getElementById('receiptModal');
+
+            const modal =
+                new bootstrap.Modal(modalElement);
+
+            modal.show();
+
+            fetch(`/receipt-modal/?id=${saleId}`)
+            .then(response => response.text())
+            .then(html => {
+
+                modalBody.innerHTML = html;
+
+            })
+            .catch(error => {
+
+                modalBody.innerHTML = `
+                    <div class="alert alert-danger">
+                        Failed to load receipt.
+                    </div>
+                `;
+
+                console.error(error);
+
+            });
+
+        });
+
     });
+
+    /////////////////////////////////////////////////////
+    // CLEAN MODAL AFTER CLOSE
+    /////////////////////////////////////////////////////
+
+    const receiptModal =
+        document.getElementById('receiptModal');
+
+    receiptModal.addEventListener(
+        'hidden.bs.modal',
+        function () {
+
+            // remove backdrop
+            document.querySelectorAll('.modal-backdrop')
+            .forEach(el => el.remove());
+
+            // unlock body
+            document.body.classList.remove('modal-open');
+
+            document.body.style.overflow = 'auto';
+            document.body.style.paddingRight = '';
+
+        }
+    );
+
 });
+
 </script>
 {% endblock pageContent %}

@@ -1122,7 +1122,10 @@ def salesList(request):
     }
     return render(request, 'posApp/sales.html', context)
 
+from django.views.decorators.clickjacking import xframe_options_exempt
+
 @login_required
+#@xframe_options_exempt
 def receipt(request):
     id = request.GET.get('id')
     sales = Sales.objects.filter(id=id).first()
@@ -1568,94 +1571,184 @@ from django.core.paginator import Paginator
 
 from decimal import Decimal
 import calendar
+from decimal import Decimal
+from django.core.paginator import Paginator
+from django.db.models import Sum
+from django.utils import timezone
+import calendar
+
 
 @login_required
 @admin_manager_only
 def report_view(request):
-    store = Store.objects.filter(owner=request.user).first()
-    if not store:
-        return render(request, 'posApp/report.html', {'error': 'No store assigned.'})
 
-    # --- Handle date range ---
+    # =========================================
+    # STORE
+    # =========================================
+    store = Store.objects.filter(
+        owner=request.user
+    ).first()
+
+    if not store:
+        return render(
+            request,
+            'posApp/report.html',
+            {
+                'error': 'No store assigned.'
+            }
+        )
+
+    # =========================================
+    # FILTERS
+    # =========================================
     start_date = request.GET.get('start_date')
     end_date = request.GET.get('end_date')
-    include_tax = request.GET.get('include_tax') == 'on'  # From radio button
+
+    include_tax = request.GET.get('include_tax') == 'on'
     include_expense = request.GET.get('include_expense') == 'on'
 
+    # default today
     if not start_date or not end_date:
         today = timezone.now().date()
-        start_date = end_date = today
+        start_date = today
+        end_date = today
 
-    # --- Monthly expenditure breakdown ---
-    year = timezone.now().year
-    months = [calendar.month_name[m] for m in range(1, 13)]
-    monthly_expenses = [
-        Expenditure.objects.filter(store=store, date_spent__year=year, date_spent__month=m)
-        .aggregate(Sum('amount'))['amount__sum'] or Decimal(0)
-        for m in range(1, 13)
-    ]
-
-    # --- Get sales within date range ---
-    sales = Sales.objects.filter(
+    # =========================================
+    # SALES QUERYSET
+    # =========================================
+    sales_queryset = Sales.objects.filter(
         store=store,
         date_added__date__range=[start_date, end_date]
-    )
-    
-    # --- Total sales considering tax inclusion/exclusion ---
+    ).order_by('-date_added')
+
+    # =========================================
+    # TOTAL SALES
+    # =========================================
     if include_tax:
-        total_sales = sum(Decimal(s.grand_total) for s in sales)
-        tax_amount = sum(Decimal(s.tax_amount) for s in sales)
+
+        total_sales = sum(
+            Decimal(str(s.grand_total))
+            for s in sales_queryset
+        )
+
+        tax_amount = sum(
+            Decimal(str(s.tax_amount))
+            for s in sales_queryset
+        )
+
     else:
-        # Exclude tax from each sale
-        total_sales = sum(Decimal(s.grand_total) - Decimal(s.tax_amount) for s in sales)
-        tax_amount = Decimal(0)
-    
-    # --- Related sale items ---
-    sale_items = SalesItem.objects.filter(sale__in=sales)
-    
-    # --- Safe total cost (ignore items whose product is deleted or cost_price is None) ---
-    total_cost = sum(
-        Decimal(item.qty) * Decimal(item.product.cost_price or 0)
-        for item in sale_items
-        if item.product is not None
+
+        total_sales = sum(
+            Decimal(str(s.sub_total))
+            for s in sales_queryset
+        )
+
+        tax_amount = Decimal("0.00")
+
+    # =========================================
+    # SALE ITEMS
+    # =========================================
+    sale_items = SalesItem.objects.filter(
+        sale__in=sales_queryset
     )
-   
-    # Optional expense inclusion
-    total_expense = Decimal(0)
+
+    # =========================================
+    # TOTAL COST
+    # =========================================
+    total_cost = Decimal("0.00")
+
+    for item in sale_items:
+
+        if item.product and item.product.cost_price:
+
+            total_cost += (
+                Decimal(str(item.qty)) *
+                Decimal(str(item.product.cost_price))
+            )
+
+    # =========================================
+    # EXPENSES
+    # =========================================
+    total_expense = Decimal("0.00")
+
     if include_expense:
+
         expenses = Expenditure.objects.filter(
             store=store,
             date_spent__range=[start_date, end_date]
         )
-        total_expense = sum(Decimal(e.amount) for e in expenses)
 
-    # Final profit calculation
+        total_expense = sum(
+            Decimal(str(e.amount))
+            for e in expenses
+        )
+
+    # =========================================
+    # PROFIT
+    # =========================================
     profit = total_sales - total_cost - total_expense
-    if include_tax:
-        profit -= tax_amount
 
-    # Pagination
-    paginator = Paginator(sales, 10)
+    # =========================================
+    # MONTHLY EXPENSE CHART
+    # =========================================
+    year = timezone.now().year
+
+    months = [
+        calendar.month_name[m]
+        for m in range(1, 13)
+    ]
+
+    monthly_expenses = []
+
+    for m in range(1, 13):
+
+        total = Expenditure.objects.filter(
+            store=store,
+            date_spent__year=year,
+            date_spent__month=m
+        ).aggregate(
+            total=Sum('amount')
+        )['total'] or Decimal("0.00")
+
+        monthly_expenses.append(float(total))
+
+    # =========================================
+    # PAGINATION
+    # =========================================
+    paginator = Paginator(sales_queryset, 10)
+
     page_number = request.GET.get('page')
-    sales_page_obj = paginator.get_page(page_number)
 
+    sales = paginator.get_page(page_number)
+
+    # =========================================
+    # CONTEXT
+    # =========================================
     context = {
-        'sales': sales_page_obj,
+
+        'sales': sales,
+
         'start_date': start_date,
         'end_date': end_date,
+
         'total_sales': total_sales,
         'total_cost': total_cost,
         'tax_amount': tax_amount,
         'total_expense': total_expense,
         'profit': profit,
+
         'include_tax': include_tax,
         'include_expense': include_expense,
+
         'months': months,
         'monthly_expenses': monthly_expenses,
     }
 
-    return render(request, 'posApp/report.html', context)
-
+    return render(
+        request,
+        'posApp/report.html',
+        context
+    )
 
 import calendar
 
