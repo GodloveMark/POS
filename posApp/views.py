@@ -920,6 +920,7 @@ def save_pos(request):
 
         user = request.user
         
+        
 
          
 
@@ -3018,3 +3019,605 @@ def delete_stock_entry(request, pk):
     entry.delete()
     messages.success(request, "Stock entry deleted successfully.")
     return redirect("stock_entry_list")
+
+
+
+
+
+from datetime import datetime
+
+from django.shortcuts import render
+from django.db.models import Sum, Count
+from django.db.models.functions import (
+    TruncDate,
+    TruncWeek,
+    TruncMonth
+)
+
+from .models import Sales
+
+
+def sales_statement(request):
+
+    current_stores = Store.objects.filter(
+    owner=request.user
+    )
+    
+    sales = Sales.objects.none()
+    
+    if current_stores.exists():
+        sales = Sales.objects.filter(
+            store__in=current_stores
+        ).order_by('-date_added')
+
+    start_date = request.GET.get('start_date')
+    end_date = request.GET.get('end_date')
+    sale_type = request.GET.get('sale_type', 'all')
+    view_type = request.GET.get('view_type', 'both')
+
+    report_rows = []
+    summary = {}
+
+    if start_date and end_date:
+
+        sales = sales.filter(
+            date_added__date__range=[
+                start_date,
+                end_date
+            ]
+        )
+
+        if sale_type == 'paid':
+            sales = sales.filter(payment_status='paid')
+
+        elif sale_type == 'partial':
+            sales = sales.filter(payment_status='partial')
+
+        elif sale_type == 'credit':
+            sales = sales.filter(is_credit=True)
+
+        start = datetime.strptime(
+            start_date,
+            "%Y-%m-%d"
+        ).date()
+
+        end = datetime.strptime(
+            end_date,
+            "%Y-%m-%d"
+        ).date()
+
+        days = (end - start).days
+
+        if days <= 14:
+
+            grouped = (
+                sales
+                .annotate(period=TruncDate('date_added'))
+                .values('period')
+                .annotate(
+                    receipts=Count('id'),
+                    net_sales=Sum('sub_total'),
+                    tax_sales=Sum('tax_amount'),
+                    gross_sales=Sum('grand_total')
+                )
+                .order_by('period')
+            )
+
+        elif days <= 90:
+
+            grouped = (
+                sales
+                .annotate(period=TruncWeek('date_added'))
+                .values('period')
+                .annotate(
+                    receipts=Count('id'),
+                    net_sales=Sum('sub_total'),
+                    tax_sales=Sum('tax_amount'),
+                    gross_sales=Sum('grand_total')
+                )
+                .order_by('period')
+            )
+
+        else:
+
+            grouped = (
+                sales
+                .annotate(period=TruncMonth('date_added'))
+                .values('period')
+                .annotate(
+                    receipts=Count('id'),
+                    net_sales=Sum('sub_total'),
+                    tax_sales=Sum('tax_amount'),
+                    gross_sales=Sum('grand_total')
+                )
+                .order_by('period')
+            )
+
+        report_rows = grouped
+
+        summary = sales.aggregate(
+            total_receipts=Count('id'),
+            net_total=Sum('sub_total'),
+            tax_total=Sum('tax_amount'),
+            gross_total=Sum('grand_total'),
+            paid_total=Sum('amount_paid')
+        )
+
+    context = {
+        'report_rows': report_rows,
+        'summary': summary,
+        'start_date': start_date,
+        'end_date': end_date,
+        'sale_type': sale_type,
+        'view_type': view_type,
+    }
+
+    return render(
+        request,
+        'posApp/sales_statement.html',
+        context
+    )
+
+from django.db.models import Sum, Count
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment
+from openpyxl.utils import get_column_letter
+from openpyxl import Workbook
+from django.http import HttpResponse
+from django.db.models import Sum, Count
+from django.db.models.functions import TruncDate
+
+
+def export_sales_statement_excel(request):
+
+    start_date = request.GET.get('start_date')
+    end_date = request.GET.get('end_date')
+    sale_type = request.GET.get('sale_type', 'all')
+    
+    current_stores = Store.objects.filter(
+    owner=request.user
+    )
+    
+    
+    sales = Sales.objects.filter(
+        store__in=current_stores,
+        date_added__date__range=[start_date, end_date]
+    ).select_related(
+        'customer',
+        'cashier',
+        'store'
+    )
+
+    
+    
+    if sale_type == 'paid':
+        sales = sales.filter(payment_status='paid')
+
+    elif sale_type == 'partial':
+        sales = sales.filter(payment_status='partial')
+
+    elif sale_type == 'credit':
+        sales = sales.filter(is_credit=True)
+
+    summary = sales.aggregate(
+        total_receipts=Count('id'),
+        net_total=Sum('sub_total'),
+        tax_total=Sum('tax_amount'),
+        gross_total=Sum('grand_total'),
+        paid_total=Sum('amount_paid')
+    )
+
+    gross_total = summary['gross_total'] or 0
+    paid_total = summary['paid_total'] or 0
+
+    outstanding = gross_total - paid_total
+
+    start = datetime.strptime(
+    start_date,
+    "%Y-%m-%d"
+    ).date()
+    
+    end = datetime.strptime(
+        end_date,
+        "%Y-%m-%d"
+    ).date()
+    
+    days = (end - start).days
+
+    wb = Workbook()
+
+    # ==================================================
+    # SHEET 1 : EXECUTIVE SUMMARY
+    # ==================================================
+
+    ws = wb.active
+    ws.title = "Executive Summary"
+
+    title_font = Font(size=16, bold=True)
+    header_font = Font(bold=True)
+
+    header_fill = PatternFill(
+        "solid",
+        fgColor="D9EAD3"
+    )
+
+    ws.merge_cells('A1:B1')
+    ws['A1'] = "SALES STATEMENT REPORT"
+    ws['A1'].font = title_font
+
+    row = 3
+
+    ws[f'A{row}'] = "Period"
+    ws[f'B{row}'] = f"{start_date} to {end_date}"
+
+    row += 2
+
+    summary = sales.aggregate(
+    total_receipts=Count('id'),
+    net_total=Sum('sub_total'),
+    tax_total=Sum('tax_amount'),
+    gross_total=Sum('grand_total'),
+    paid_total=Sum('amount_paid')
+    )
+    
+    total_receipts = summary.get('total_receipts', 0) or 0
+    net_total = float(summary.get('net_total', 0) or 0)
+    tax_total = float(summary.get('tax_total', 0) or 0)
+    gross_total = float(summary.get('gross_total', 0) or 0)
+    paid_total = float(summary.get('paid_total', 0) or 0)
+    
+    outstanding = gross_total - paid_total
+    average_sale = gross_total / total_receipts if total_receipts else 0
+
+    summary_rows = [
+        ["Total Receipts", total_receipts],
+        ["Net Sales", net_total],
+        ["Tax Collected", tax_total],
+        ["Gross Sales", gross_total],
+        ["Amount Paid", paid_total],
+        ["Outstanding Balance", outstanding],
+        ["Average Sale", round(average_sale, 2)],
+    ]
+    
+    for item in summary_rows:
+        ws.append(item)
+
+    # ==================================================
+    # SHEET 2 : SALES BREAKDOWN
+    # ==================================================
+    
+    breakdown_ws = wb.create_sheet(
+        "Sales Breakdown",
+        1
+    )
+    
+    if days <= 14:
+        breakdown_title = "Daily Sales Breakdown"
+    elif days <= 90:
+        breakdown_title = "Weekly Sales Breakdown"
+    else:
+        breakdown_title = "Monthly Sales Breakdown"
+    
+    breakdown_ws.merge_cells('A1:E1')
+    breakdown_ws['A1'] = breakdown_title
+    breakdown_ws['A1'].font = title_font
+    
+    breakdown_ws.append([])
+    
+    breakdown_ws.append([
+        "Period",
+        "Receipts",
+        "Net Sales",
+        "Tax",
+        "Gross Sales"
+    ])
+    
+    for cell in breakdown_ws[3]:
+        cell.font = header_font
+        cell.fill = header_fill   
+
+    if days <= 14:
+
+        grouped = (
+            sales
+            .annotate(
+                period=TruncDate('date_added')
+            )
+            .values('period')
+            .annotate(
+                receipts=Count('id'),
+                net_sales=Sum('sub_total'),
+                tax_sales=Sum('tax_amount'),
+                gross_sales=Sum('grand_total')
+            )
+            .order_by('period')
+        )
+
+        for row in grouped:
+    
+            breakdown_ws.append([
+                row['period'].strftime('%d %b %Y'),
+                row['receipts'],
+                float(row['net_sales'] or 0),
+                float(row['tax_sales'] or 0),
+                float(row['gross_sales'] or 0)
+            ])
+
+    elif days <= 90:
+
+        grouped = (
+            sales
+            .annotate(
+                period=TruncWeek('date_added')
+            )
+            .values('period')
+            .annotate(
+                receipts=Count('id'),
+                net_sales=Sum('sub_total'),
+                tax_sales=Sum('tax_amount'),
+                gross_sales=Sum('grand_total')
+            )
+            .order_by('period')
+        )
+
+        week_no = 1
+    
+        for row in grouped:
+    
+            breakdown_ws.append([
+                f"Week {week_no}",
+                row['receipts'],
+                float(row['net_sales'] or 0),
+                float(row['tax_sales'] or 0),
+                float(row['gross_sales'] or 0)
+            ])
+    
+            week_no += 1
+    else:
+
+        grouped = (
+            sales
+            .annotate(
+                period=TruncMonth('date_added')
+            )
+            .values('period')
+            .annotate(
+                receipts=Count('id'),
+                net_sales=Sum('sub_total'),
+                tax_sales=Sum('tax_amount'),
+                gross_sales=Sum('grand_total')
+            )
+            .order_by('period')
+        )
+
+        for row in grouped:
+    
+            breakdown_ws.append([
+                row['period'].strftime('%B %Y'),
+                row['receipts'],
+                float(row['net_sales'] or 0),
+                float(row['tax_sales'] or 0),
+                float(row['gross_sales'] or 0)
+            ])    
+    
+        breakdown_ws.append([])
+    
+        breakdown_ws.append([
+            "TOTAL",
+            summary['total_receipts'] or 0,
+            float(summary['net_total'] or 0),
+            float(summary['tax_total'] or 0),
+            float(summary['gross_total'] or 0)
+        ])
+    
+    last_row = breakdown_ws.max_row
+    
+    for cell in breakdown_ws[last_row]:
+        cell.font = Font(
+            bold=True,
+            size=12
+        )
+
+
+    # ==================================================
+    # SHEET 2 : PAYMENT ANALYSIS
+    # ==================================================
+
+    payment_ws = wb.create_sheet("Payment Analysis")
+
+    payment_ws.append([
+        "Payment Status",
+        "Transactions",
+        "Amount"
+    ])
+
+    for cell in payment_ws[1]:
+        cell.font = header_font
+        cell.fill = header_fill
+
+    for status in ['paid', 'partial', 'unpaid']:
+
+        qs = sales.filter(payment_status=status)
+
+        payment_ws.append([
+            status.upper(),
+            qs.count(),
+            float(
+                qs.aggregate(
+                    total=Sum('grand_total')
+                )['total'] or 0
+            )
+        ])
+
+    # ==================================================
+    # SHEET 3 : CREDIT SALES
+    # ==================================================
+
+    credit_ws = wb.create_sheet("Credit Sales")
+
+    credit_ws.append([
+        "Receipt",
+        "Customer",
+        "Date",
+        "Grand Total",
+        "Paid",
+        "Balance",
+        "Status"
+    ])
+
+    for cell in credit_ws[1]:
+        cell.font = header_font
+        cell.fill = header_fill
+
+    credit_sales = sales.filter(is_credit=True)
+
+    for sale in credit_sales:
+
+        balance = (
+            float(sale.grand_total)
+            - float(sale.amount_paid)
+        )
+
+        credit_ws.append([
+            sale.code,
+            str(sale.customer) if sale.customer else "",
+            sale.date_added.strftime('%Y-%m-%d'),
+            float(sale.grand_total),
+            float(sale.amount_paid),
+            balance,
+            sale.payment_status
+        ])
+
+    # ==================================================
+    # SHEET 4 : CASHIER PERFORMANCE
+    # ==================================================
+
+    cashier_ws = wb.create_sheet("Cashier Performance")
+
+    cashier_ws.append([
+        "Cashier",
+        "Transactions",
+        "Sales"
+    ])
+
+    for cell in cashier_ws[1]:
+        cell.font = header_font
+        cell.fill = header_fill
+
+    cashiers = {}
+
+    for sale in sales:
+
+        cashier = (
+            sale.cashier.username
+            if sale.cashier
+            else "Unknown"
+        )
+
+        if cashier not in cashiers:
+            cashiers[cashier] = {
+                'count': 0,
+                'sales': 0
+            }
+
+        cashiers[cashier]['count'] += 1
+        cashiers[cashier]['sales'] += float(
+            sale.grand_total
+        )
+
+    for cashier, data in cashiers.items():
+
+        cashier_ws.append([
+            cashier,
+            data['count'],
+            data['sales']
+        ])
+
+    # ==================================================
+    # SHEET 5 : DETAILED TRANSACTIONS
+    # ==================================================
+
+    detail_ws = wb.create_sheet(
+        "Detailed Transactions"
+    )
+
+    headers = [
+        "Date",
+        "Receipt",
+        "Customer",
+        "Cashier",
+        "Subtotal",
+        "Tax",
+        "Grand Total",
+        "Amount Paid",
+        "Balance",
+        "Status"
+    ]
+
+    detail_ws.append(headers)
+
+    for cell in detail_ws[1]:
+        cell.font = header_font
+        cell.fill = header_fill
+
+    for sale in sales:
+
+        balance = (
+            float(sale.grand_total)
+            - float(sale.amount_paid)
+        )
+
+        detail_ws.append([
+            sale.date_added.strftime("%Y-%m-%d"),
+            sale.code,
+            str(sale.customer) if sale.customer else "",
+            sale.cashier.username if sale.cashier else "",
+            float(sale.sub_total),
+            float(sale.tax_amount),
+            float(sale.grand_total),
+            float(sale.amount_paid),
+            balance,
+            sale.payment_status
+        ])
+
+    # ==================================================
+    # AUTO SIZE COLUMNS
+    # ==================================================
+
+    for sheet in wb.worksheets:
+
+        for column in sheet.columns:
+
+            max_length = 0
+
+            try:
+                column_letter = column[0].column_letter
+            except:
+                continue
+
+            for cell in column:
+
+                try:
+                    if len(str(cell.value)) > max_length:
+                        max_length = len(str(cell.value))
+                except:
+                    pass
+
+            sheet.column_dimensions[
+                column_letter
+            ].width = max_length + 5
+
+    response = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+
+    response[
+        'Content-Disposition'
+    ] = (
+        f'attachment; '
+        f'filename="sales_statement_{start_date}_{end_date}.xlsx"'
+    )
+
+    wb.save(response)
+
+    return response
